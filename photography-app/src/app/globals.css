@@ -4322,6 +4322,31 @@ figure {
   line-height: 1.65;
 }
 
+.admin-dashboard .admin-empty-upload {
+  display: flex;
+  min-height: 0;
+  align-items: stretch;
+  gap: 12px;
+  padding-bottom: 17px;
+  text-align: left;
+}
+
+.admin-dashboard .admin-empty-upload > p {
+  max-width: none;
+}
+
+.admin-dashboard .admin-empty-upload .file-drop {
+  width: 100%;
+}
+
+.admin-dashboard .admin-empty-upload .admin-staged-photographs {
+  color: #14422d;
+}
+
+.admin-dashboard .admin-empty-upload > .admin-button {
+  align-self: flex-start;
+}
+
 .admin-dashboard .admin-create-form {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 17px 13px;

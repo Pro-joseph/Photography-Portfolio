@@ -10,7 +10,7 @@ import {
   type SiteAppearanceColors,
   type SiteAppearanceImageId,
 } from "@/lib/site-appearance-config";
-import { MAX_ORIGINAL_BYTES } from "@/lib/image-optimization-options";
+import { MAX_SITE_IMAGE_BYTES } from "@/lib/image-optimization-options";
 
 type Props = {
   initialAppearance: SiteAppearance;
@@ -115,7 +115,7 @@ export function SiteAppearancePanel({
       });
       return;
     }
-    if (file.size === 0 || file.size > MAX_ORIGINAL_BYTES) {
+    if (file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
       setMessage({ error: true, text: "Choose an image no larger than 12 MB." });
       return;
     }

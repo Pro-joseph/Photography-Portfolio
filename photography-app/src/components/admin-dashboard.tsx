@@ -325,7 +325,8 @@ export function AdminDashboard({
         cover_image: null,
         gallery_images: [],
       };
-      clearFileQueue();
+      const hasStagedPhotographs = !selectedGallery && filesRef.current.length > 0;
+      if (selectedGallery) clearFileQueue();
       setGalleries((current) => [newGallery, ...current]);
       setSelectedId(newGallery.id);
       setTitle("");
@@ -334,7 +335,12 @@ export function AdminDashboard({
       setLocation("");
       setShotAt("");
       setDescription("");
-      setMessage({ error: false, text: "Draft saved. Add photographs when the story is ready." });
+      setMessage({
+        error: false,
+        text: hasStagedPhotographs
+          ? "Draft saved. Your selected photographs are ready to upload."
+          : "Draft saved. Add photographs when the story is ready.",
+      });
     } catch (error) {
       setMessage({ error: true, text: error instanceof Error ? error.message : "Could not create gallery." });
     } finally {
@@ -355,7 +361,7 @@ export function AdminDashboard({
       if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
         rejected.push(`${file.name}: unsupported format`);
       } else if (file.size === 0 || file.size > MAX_ORIGINAL_BYTES) {
-        rejected.push(`${file.name}: must be smaller than 12 MB`);
+        rejected.push(`${file.name}: must be 100 MB or smaller`);
       } else if (accepted.length < remaining) {
         accepted.push(file);
       }
@@ -787,7 +793,7 @@ export function AdminDashboard({
       return;
     }
     if (file.size === 0 || file.size > MAX_ORIGINAL_BYTES) {
-      setMessage({ error: true, text: "Replacement photographs must be smaller than 12 MB." });
+      setMessage({ error: true, text: "Replacement photographs must be 100 MB or smaller." });
       return;
     }
     const metadata = metadataDrafts[image.id] ?? {
@@ -1612,7 +1618,7 @@ export function AdminDashboard({
                 >
                   <Upload aria-hidden="true" size={20} strokeWidth={1.3} />
                   <span>Drop photographs here or choose from device</span>
-                  <span>JPEG · PNG · WEBP · AVIF · 12 MB EACH</span>
+                  <span>JPEG · PNG · WEBP · AVIF · 100 MB EACH</span>
                   <input
                     accept="image/jpeg,image/png,image/webp,image/avif"
                     id="gallery-files"
@@ -1803,9 +1809,45 @@ export function AdminDashboard({
               </div>
             </>
           ) : (
-            <div className="admin-empty">
+            <div className="admin-empty admin-empty-upload">
               <ImagePlus aria-hidden="true" size={23} strokeWidth={1.2} />
-              <p>Save a draft gallery first. Once your story has a home, you can start adding photographs.</p>
+              <p>Choose photographs now, or create a draft story first. Upload begins once a gallery is saved.</p>
+              <label
+                className={`file-drop${isDragOver ? " is-drag-over" : ""}`}
+                htmlFor="gallery-files"
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget === event.target) setIsDragOver(false);
+                }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={onDropFiles}
+              >
+                <Upload aria-hidden="true" size={20} strokeWidth={1.3} />
+                <span>Drop photographs here or choose from device</span>
+                <span>JPEG · PNG · WEBP · AVIF · 100 MB EACH</span>
+                <input
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  id="gallery-files"
+                  multiple
+                  onChange={(event) => {
+                    chooseFiles(event.target.files);
+                    event.currentTarget.value = "";
+                  }}
+                  type="file"
+                />
+              </label>
+              {files.length ? (
+                <p aria-live="polite" className="admin-staged-photographs">
+                  {files.length} photograph{files.length === 1 ? "" : "s"} selected. Create a draft to review and upload.
+                </p>
+              ) : null}
+              <button className="admin-button" onClick={startNewGallery} type="button">
+                <Plus aria-hidden="true" size={14} />
+                Create a draft gallery
+              </button>
             </div>
           )}
           {cleanupPending ? (

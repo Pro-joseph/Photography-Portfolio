@@ -7,7 +7,12 @@ import {
   type SiteAppearanceImageColumn,
   type SiteAppearanceImageId,
 } from "@/lib/site-appearance-config";
-import { MAX_IMAGE_DIMENSION, MAX_OPTIMIZED_BYTES, MAX_ORIGINAL_BYTES, WEBP_QUALITY } from "@/lib/image-optimization-options";
+import {
+  MAX_IMAGE_DIMENSION,
+  MAX_OPTIMIZED_BYTES,
+  MAX_SITE_IMAGE_BYTES,
+  WEBP_QUALITY,
+} from "@/lib/image-optimization-options";
 import { scheduleStorageCleanup } from "@/lib/storage-cleanup";
 import { SIGNED_IMAGE_URL_TTL_SECONDS } from "@/lib/portfolio-image-urls";
 import { getAdminSession } from "@/lib/supabase/admin";
@@ -122,7 +127,7 @@ export async function POST(request: Request) {
   if (!isImageId(imageId) || !isFile(file)) {
     return NextResponse.json({ error: "Choose a valid site image and photograph." }, { status: 400 });
   }
-  if (!imageTypes.has(file.type) || file.size === 0 || file.size > MAX_ORIGINAL_BYTES) {
+  if (!imageTypes.has(file.type) || file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
     return NextResponse.json(
       { error: "Choose a JPEG, PNG, WebP or AVIF image no larger than 12 MB." },
       { status: 400 },

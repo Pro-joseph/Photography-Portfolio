@@ -80,7 +80,7 @@ export async function prepareGalleryImage(
     originalFile.size === 0 ||
     originalFile.size > MAX_ORIGINAL_BYTES
   ) {
-    throw new ImageUploadError("Original photographs must be JPEG, PNG, WebP or AVIF and no larger than 12 MB.", 400);
+    throw new ImageUploadError("Original photographs must be JPEG, PNG, WebP or AVIF and no larger than 100 MB.", 400);
   }
   if (
     optimizedFile.type !== "image/webp" ||
