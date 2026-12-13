@@ -7199,6 +7199,42 @@ body:has(.project-page) .text-link:hover {
   font-size: 10px;
 }
 
+.site-content-visibility-toggle {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e5ded3;
+  padding: 9px 11px;
+  background: #fffdfa;
+  color: #625a4f;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.site-content-visibility-toggle:has(input:checked) {
+  border-color: #bca98b;
+  background: #f7f3ec;
+}
+
+.site-content-visibility-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #65553e;
+}
+
+.site-content-visibility-toggle input:focus-visible {
+  outline: 2px solid #9a8059;
+  outline-offset: 3px;
+}
+
+.site-content-visibility-toggle:hover {
+  border-color: #9e896b;
+}
+
 .site-content-field:has(textarea) {
   grid-column: 1 / -1;
 }

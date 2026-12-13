@@ -25,6 +25,7 @@ const sections: ContentSection[] = [
   { id: "identity", label: "Identity", path: ["identity"] },
   { id: "navigation", label: "Header menu", path: ["navigation"] },
   { id: "footer", label: "Footer", path: ["footer"] },
+  { id: "visibility", label: "Visibility", path: ["visibility"] },
   { id: "home", label: "Homepage", path: ["pages", "home"] },
   { id: "about", label: "About", path: ["pages", "about"] },
   { id: "services", label: "Services", path: ["pages", "services"] },
@@ -94,6 +95,19 @@ function EditorField({
         <span>Image slot</span>
         <code>{humanize(value)}</code>
       </div>
+    );
+  }
+
+  if (typeof value === "boolean") {
+    return (
+      <label className="site-content-visibility-toggle">
+        <input
+          checked={value}
+          onChange={(event) => onChange(path, event.target.checked)}
+          type="checkbox"
+        />
+        <span>{humanize(fieldKey)} visible</span>
+      </label>
     );
   }
 
@@ -285,7 +299,7 @@ export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props
       </header>
       <div className="admin-panel-content">
         <p className="appearance-intro">
-          Edit the words and destinations across the public site. Gallery titles and descriptions remain in each gallery&apos;s editor.
+          Edit public-site copy, links, and visibility. Gallery titles and descriptions remain in each gallery&apos;s editor.
         </p>
         {!contentDatabaseReady ? (
           <p className="appearance-setup-note">
@@ -333,6 +347,11 @@ export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props
         </div>
         {sectionValue !== undefined ? (
           <div className="site-content-editor">
+            {activeSectionId === "visibility" ? (
+              <p className="appearance-intro">
+                Turn off a page to make its URL unavailable and remove its header/footer links, or hide individual sections while keeping the page available.
+              </p>
+            ) : null}
             <EditorField
               fieldKey={activeSection.label}
               onChange={updateContent}

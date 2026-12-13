@@ -20,6 +20,70 @@ const href = z.string().trim().min(1).max(2048).refine((value) => {
 const link = z.object({ label: text, href }).strict();
 const metadata = z.object({ title: text, description: paragraph }).strict();
 
+const defaultVisibility = {
+  header: true,
+  footer: true,
+  pages: {
+    home: true,
+    about: true,
+    services: true,
+    journal: true,
+    portfolio: true,
+    project: true,
+    contact: true,
+    privacy: true,
+  },
+  sections: {
+    home: {
+      hero: true,
+      intro: true,
+      selectedWork: true,
+      quote: true,
+      services: true,
+      contact: true,
+    },
+    about: { intro: true, story: true, values: true },
+    services: { intro: true, serviceList: true, note: true },
+    journal: { intro: true, stories: true },
+    portfolio: { intro: true, gallery: true },
+    project: { storyHeader: true, gallery: true, relatedWork: true },
+    contact: { intro: true, details: true, form: true },
+    privacy: { heading: true, policy: true, contact: true },
+  },
+};
+
+const visibilitySchema = z.object({
+  header: z.boolean(),
+  footer: z.boolean(),
+  pages: z.object({
+    home: z.boolean(),
+    about: z.boolean(),
+    services: z.boolean(),
+    journal: z.boolean(),
+    portfolio: z.boolean(),
+    project: z.boolean(),
+    contact: z.boolean(),
+    privacy: z.boolean(),
+  }).strict(),
+  sections: z.object({
+    home: z.object({
+      hero: z.boolean(),
+      intro: z.boolean(),
+      selectedWork: z.boolean(),
+      quote: z.boolean(),
+      services: z.boolean(),
+      contact: z.boolean(),
+    }).strict(),
+    about: z.object({ intro: z.boolean(), story: z.boolean(), values: z.boolean() }).strict(),
+    services: z.object({ intro: z.boolean(), serviceList: z.boolean(), note: z.boolean() }).strict(),
+    journal: z.object({ intro: z.boolean(), stories: z.boolean() }).strict(),
+    portfolio: z.object({ intro: z.boolean(), gallery: z.boolean() }).strict(),
+    project: z.object({ storyHeader: z.boolean(), gallery: z.boolean(), relatedWork: z.boolean() }).strict(),
+    contact: z.object({ intro: z.boolean(), details: z.boolean(), form: z.boolean() }).strict(),
+    privacy: z.object({ heading: z.boolean(), policy: z.boolean(), contact: z.boolean() }).strict(),
+  }).strict(),
+}).strict().default(defaultVisibility);
+
 export const siteContentSchema = z.object({
   identity: z.object({
     homeHref: href,
@@ -242,6 +306,7 @@ export const siteContentSchema = z.object({
       contactBody: text,
     }).strict(),
   }).strict(),
+  visibility: visibilitySchema,
   viewer: z.object({
     title: text,
     countAnnouncement: text,
@@ -260,6 +325,32 @@ export const siteContentSchema = z.object({
 }).strict();
 
 export type SiteContent = z.infer<typeof siteContentSchema>;
+export type SitePageKey = keyof SiteContent["visibility"]["pages"];
+
+const routePageKeys: Record<string, SitePageKey> = {
+  "/": "home",
+  "/about": "about",
+  "/services": "services",
+  "/journal": "journal",
+  "/portfolio": "portfolio",
+  "/contact": "contact",
+  "/privacy": "privacy",
+};
+
+export function isSiteHrefVisible(href: string, pages: SiteContent["visibility"]["pages"]) {
+  if (!href.startsWith("/") || href.startsWith("//")) return true;
+  const pathname = href.split(/[?#]/, 1)[0].replace(/\/+$/, "") || "/";
+  const pageKey = routePageKeys[pathname]
+    ?? (pathname.startsWith("/portfolio/") ? "project" : undefined);
+  return pageKey ? pages[pageKey] : true;
+}
+
+export function filterVisibleSiteLinks<T extends { href: string }>(
+  links: readonly T[],
+  pages: SiteContent["visibility"]["pages"],
+) {
+  return links.filter((item) => isSiteHrefVisible(item.href, pages));
+}
 
 export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
   identity: {
@@ -556,6 +647,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
       contactBody: "For privacy questions, write to",
     },
   },
+  visibility: defaultVisibility,
   viewer: {
     title: "Photograph viewer",
     countAnnouncement: "Photograph {current} of {count}",

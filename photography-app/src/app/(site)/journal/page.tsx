@@ -5,6 +5,7 @@ import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
 import { getSiteContent } from "@/lib/site-content-data";
+import { notFound } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getSiteContent();
@@ -13,10 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function JournalPage() {
   const [appearance, content] = await Promise.all([getSiteAppearance(), getSiteContent()]);
+  if (!content.visibility.pages.journal) notFound();
   const copy = content.pages.journal;
 
   return (
     <main className="page-main journal-page" id="main-content">
+      {content.visibility.sections.journal.intro ? (
       <section className="page-intro">
         <p className="eyebrow">{copy.intro.eyebrow}</p>
         <h1>{copy.intro.titleFirst}<br /><em>{copy.intro.titleSecond}</em></h1>
@@ -25,6 +28,8 @@ export default async function JournalPage() {
           <span>{copy.intro.aside}</span>
         </div>
       </section>
+      ) : null}
+      {content.visibility.sections.journal.stories ? (
       <section className="journal-list">
         {copy.stories.map((story, index) => (
           <article className={`journal-card${index === 0 ? " journal-featured" : ""}`} key={story.title}>
@@ -47,6 +52,7 @@ export default async function JournalPage() {
           </article>
         ))}
       </section>
+      ) : null}
     </main>
   );
 }

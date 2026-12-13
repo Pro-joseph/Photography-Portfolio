@@ -7,6 +7,7 @@ import { cropPositionStyle } from "@/lib/image-crop";
 import { getHomepageProjects } from "@/lib/projects";
 import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
 import { getSiteContent } from "@/lib/site-content-data";
+import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +20,18 @@ export async function generateMetadata() {
 }
 
 export default async function HomePage() {
-  const [projects, appearance, siteName, content] = await Promise.all([
+  const content = await getSiteContent();
+  if (!content.visibility.pages.home) notFound();
+  const [projects, appearance, siteName] = await Promise.all([
     getHomepageProjects(),
     getSiteAppearance(),
     getSiteName(),
-    getSiteContent(),
   ]);
   const copy = content.pages.home;
 
   return (
     <main className="home-page" id="main-content">
+      {content.visibility.sections.home.hero ? (
       <section className="home-hero" aria-labelledby="home-title">
         <Image
           alt={copy.hero.imageAlt}
@@ -60,7 +63,9 @@ export default async function HomePage() {
           <span>{copy.hero.scrollLabel}</span><ArrowDown aria-hidden="true" size={15} />
         </SiteLink>
       </section>
+      ) : null}
 
+      {content.visibility.sections.home.intro ? (
       <section className="intro-section">
         <p className="eyebrow">{copy.intro.eyebrow}</p>
         <div className="intro-content">
@@ -77,7 +82,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      ) : null}
 
+      {content.visibility.sections.home.selectedWork ? (
       <section className="selected-section" id="selected-work">
         <div className="section-shell">
           <SectionTitle
@@ -114,7 +121,9 @@ export default async function HomePage() {
           </SiteLink>
         </div>
       </section>
+      ) : null}
 
+      {content.visibility.sections.home.quote ? (
       <section className="quote-section">
         <div className="quote-mark" aria-hidden="true">“</div>
         <blockquote>
@@ -122,7 +131,9 @@ export default async function HomePage() {
         </blockquote>
         <p className="eyebrow">{copy.quote.eyebrow}</p>
       </section>
+      ) : null}
 
+      {content.visibility.sections.home.services ? (
       <section className="services-strip">
         <div className="services-image">
           <Image
@@ -145,7 +156,9 @@ export default async function HomePage() {
           </SiteLink>
         </div>
       </section>
+      ) : null}
 
+      {content.visibility.sections.home.contact ? (
       <section className="contact-banner">
         <p className="eyebrow">{copy.contact.eyebrow}</p>
         <h2>
@@ -161,6 +174,7 @@ export default async function HomePage() {
         </SiteLink>
         <span className="contact-note">{copy.contact.note}</span>
       </section>
+      ) : null}
     </main>
   );
 }

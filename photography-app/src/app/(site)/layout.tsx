@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
 import { getSiteContent } from "@/lib/site-content-data";
+import { filterVisibleSiteLinks, isSiteHrefVisible } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
@@ -44,23 +45,31 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
     "--home-ivory": colors.text,
     "--home-gold": colors.accent,
   } as CSSProperties;
+  const visiblePages = content.visibility.pages;
+  const navigationContact = isSiteHrefVisible(content.navigation.contact.href, visiblePages)
+    ? content.navigation.contact
+    : undefined;
 
   return (
     <div className="site-shell" style={themeStyle}>
       <a className="skip-link" href={content.navigation.skipLinkHref}>
         {content.navigation.skipLinkLabel}
       </a>
-      <SiteHeader
-        content={{
-          ...content.navigation,
-          homeAriaLabel: content.identity.homeAriaLabel,
-          homeHref: content.identity.homeHref,
-          wordmarkNote: content.identity.wordmarkNote,
-        }}
-        siteName={siteName}
-      />
+      {content.visibility.header ? (
+        <SiteHeader
+          content={{
+            ...content.navigation,
+            contact: navigationContact,
+            homeAriaLabel: content.identity.homeAriaLabel,
+            homeHref: visiblePages.home ? content.identity.homeHref : null,
+            links: filterVisibleSiteLinks(content.navigation.links, visiblePages),
+            wordmarkNote: content.identity.wordmarkNote,
+          }}
+          siteName={siteName}
+        />
+      ) : null}
       {children}
-      <SiteFooter content={content} siteName={siteName} />
+      {content.visibility.footer ? <SiteFooter content={content} siteName={siteName} /> : null}
     </div>
   );
 }

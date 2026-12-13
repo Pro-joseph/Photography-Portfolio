@@ -5,6 +5,7 @@ import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
 import { getSiteContent } from "@/lib/site-content-data";
+import { notFound } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getSiteContent();
@@ -13,10 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AboutPage() {
   const [appearance, content] = await Promise.all([getSiteAppearance(), getSiteContent()]);
+  if (!content.visibility.pages.about) notFound();
   const copy = content.pages.about;
 
   return (
     <main className="page-main" id="main-content">
+      {content.visibility.sections.about.intro ? (
       <section className="page-intro">
         <p className="eyebrow">{copy.intro.eyebrow}</p>
         <h1>{copy.intro.titleFirst}<br /><em>{copy.intro.titleSecond}</em></h1>
@@ -25,6 +28,8 @@ export default async function AboutPage() {
           <span>{content.identity.location.toUpperCase()}</span>
         </div>
       </section>
+      ) : null}
+      {content.visibility.sections.about.story ? (
       <section className="about-story">
         <div className="about-portrait">
           <Image
@@ -45,6 +50,8 @@ export default async function AboutPage() {
           </SiteLink>
         </div>
       </section>
+      ) : null}
+      {content.visibility.sections.about.values ? (
       <section className="about-note">
         <p className="eyebrow">{copy.valuesEyebrow}</p>
         <div className="about-values">
@@ -53,6 +60,7 @@ export default async function AboutPage() {
           ))}
         </div>
       </section>
+      ) : null}
     </main>
   );
 }

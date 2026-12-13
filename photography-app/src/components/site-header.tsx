@@ -10,25 +10,37 @@ export function SiteHeader({
   content,
 }: {
   siteName: string;
-  content: SiteContent["navigation"] & {
+  content: Omit<SiteContent["navigation"], "contact"> & {
     wordmarkNote: string;
-    homeHref: string;
+    homeHref: string | null;
     homeAriaLabel: string;
+    contact?: SiteContent["navigation"]["contact"];
   };
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const wordmark = (
+    <>
+      <span className="wordmark-name">{siteName}</span>
+      <span className="wordmark-note">{content.wordmarkNote}</span>
+    </>
+  );
 
   return (
     <header className={`site-header${menuOpen ? " menu-is-open" : ""}`}>
-      <SiteLink
-        className="wordmark"
-        href={content.homeHref}
-        aria-label={content.homeAriaLabel.replace("{name}", siteName)}
-        onClick={() => setMenuOpen(false)}
-      >
-        <span className="wordmark-name">{siteName}</span>
-        <span className="wordmark-note">{content.wordmarkNote}</span>
-      </SiteLink>
+      {content.homeHref ? (
+        <SiteLink
+          className="wordmark"
+          href={content.homeHref}
+          aria-label={content.homeAriaLabel.replace("{name}", siteName)}
+          onClick={() => setMenuOpen(false)}
+        >
+          {wordmark}
+        </SiteLink>
+      ) : (
+        <span className="wordmark" aria-label={content.homeAriaLabel.replace("{name}", siteName)}>
+          {wordmark}
+        </span>
+      )}
 
       <button
         aria-expanded={menuOpen}
@@ -46,13 +58,15 @@ export function SiteHeader({
             {link.label}
           </SiteLink>
         ))}
-        <SiteLink
-          className="nav-contact"
-          href={content.contact.href}
-          onClick={() => setMenuOpen(false)}
-        >
-          {content.contact.label} <span aria-hidden="true">↗</span>
-        </SiteLink>
+        {content.contact ? (
+          <SiteLink
+            className="nav-contact"
+            href={content.contact.href}
+            onClick={() => setMenuOpen(false)}
+          >
+            {content.contact.label} <span aria-hidden="true">↗</span>
+          </SiteLink>
+        ) : null}
       </nav>
     </header>
   );

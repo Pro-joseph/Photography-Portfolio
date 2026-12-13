@@ -35,39 +35,48 @@ export default async function ProjectPage({ params, searchParams }: ProjectPageP
     ? await getProjectBySlug(slug, { preview: true })
     : projects.find((item) => item.slug === slug);
   if (!project) notFound();
+  if (!isPreview && !content.visibility.pages.project) notFound();
   const copy = content.pages.project;
 
   const related = projects.filter((item) => item.slug !== project.slug).slice(0, 2);
 
   return (
     <main className="project-page" id="main-content">
-      <div className="project-back">
-        <SiteLink className="text-link" href={copy.backAction.href}>
-          <ArrowLeft aria-hidden="true" size={15} /> {copy.backAction.label}
-        </SiteLink>
-      </div>
-      <header className="project-header">
-        <p className="eyebrow">{project.category} · {project.location}</p>
-        <h1>{project.title}<span>.</span></h1>
-        <p className="project-description">{project.description}</p>
-        <p className="project-date">{project.date}</p>
-      </header>
-      {isPreview ? <p className="preview-notice">{copy.previewNotice}</p> : null}
-      <ProjectGallery project={project} viewerContent={content.viewer} />
-      <section className="related-work">
-        <div className="related-heading">
-          <div>
-            <p className="eyebrow">{copy.relatedEyebrow}</p>
-            <h2>{copy.relatedTitle}</h2>
+      {content.visibility.sections.project.storyHeader ? (
+        <>
+          <div className="project-back">
+            <SiteLink className="text-link" href={copy.backAction.href}>
+              <ArrowLeft aria-hidden="true" size={15} /> {copy.backAction.label}
+            </SiteLink>
           </div>
-          <SiteLink className="text-link" href={copy.allAction.href}>
-            {copy.allAction.label} <ArrowUpRight aria-hidden="true" size={15} />
-          </SiteLink>
-        </div>
-        <div className="featured-grid">
-          {related.map((item) => <ProjectCard key={item.id} project={item} />)}
-        </div>
-      </section>
+          <header className="project-header">
+            <p className="eyebrow">{project.category} · {project.location}</p>
+            <h1>{project.title}<span>.</span></h1>
+            <p className="project-description">{project.description}</p>
+            <p className="project-date">{project.date}</p>
+          </header>
+        </>
+      ) : null}
+      {isPreview ? <p className="preview-notice">{copy.previewNotice}</p> : null}
+      {content.visibility.sections.project.gallery ? (
+        <ProjectGallery project={project} viewerContent={content.viewer} />
+      ) : null}
+      {content.visibility.sections.project.relatedWork ? (
+        <section className="related-work">
+          <div className="related-heading">
+            <div>
+              <p className="eyebrow">{copy.relatedEyebrow}</p>
+              <h2>{copy.relatedTitle}</h2>
+            </div>
+            <SiteLink className="text-link" href={copy.allAction.href}>
+              {copy.allAction.label} <ArrowUpRight aria-hidden="true" size={15} />
+            </SiteLink>
+          </div>
+          <div className="featured-grid">
+            {related.map((item) => <ProjectCard key={item.id} project={item} />)}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }
