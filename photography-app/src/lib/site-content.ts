@@ -223,9 +223,11 @@ export const siteContentSchema = z.object({
         date: text,
         category: text,
         title: text,
+        slug: z.string().trim().max(120).default(""),
+        body: paragraph.default("The story is being gathered here. Please check back soon."),
         imageId: z.enum(["journalSummer", "journalUnexpected", "journalOwn"]),
         action: link,
-      }).strict()).length(3),
+      }).strict()).min(1).max(30),
     }).strict(),
     portfolio: z.object({
       metadata,
@@ -326,6 +328,30 @@ export const siteContentSchema = z.object({
 
 export type SiteContent = z.infer<typeof siteContentSchema>;
 export type SitePageKey = keyof SiteContent["visibility"]["pages"];
+export type JournalStory = SiteContent["pages"]["journal"]["stories"][number];
+
+export function getJournalStorySlug(stories: readonly JournalStory[], storyIndex: number) {
+  const used = new Set<string>();
+  for (let index = 0; index <= storyIndex; index += 1) {
+    const story = stories[index];
+    if (!story) return `story-${storyIndex + 1}`;
+    const base = (story.slug || story.title)
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || `story-${index + 1}`;
+    let slug = base;
+    let suffix = index + 1;
+    while (used.has(slug)) {
+      slug = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    if (index === storyIndex) return slug;
+    used.add(slug);
+  }
+  return `story-${storyIndex + 1}`;
+}
 
 const routePageKeys: Record<string, SitePageKey> = {
   "/": "home",
@@ -515,6 +541,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           date: "02.06.25",
           category: "On the road",
           title: "A slower kind of summer in Provence",
+          slug: "slower-summer-provence",
+          body: "We left before the day became warm, taking the long road through villages still waking up. The markets were setting out peaches and apricots; shutters opened one by one in the pale morning light.\n\nThere was no itinerary to keep and nowhere we needed to be. We stopped when a lane looked inviting, ate lunch in the shade, and let the afternoon stretch as far as it wanted to. These are the days I keep coming back to: unhurried, sun-warmed, and full of small things.",
           imageId: "journalSummer",
           action: { label: "Read the story", href: "/portfolio" },
         },
@@ -522,6 +550,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           date: "18.04.25",
           category: "Behind the frame",
           title: "What happens when we leave room for the unexpected",
+          slug: "room-for-the-unexpected",
+          body: "The photographs I remember most rarely happen on cue. They arrive in the pause after a plan changes: a laugh from the next room, a sudden patch of window light, the walk we take because the first location feels too busy.\n\nLeaving space is part of the work. It lets people settle into themselves and gives a day room to become its own story. The camera can wait. The good things usually find us.",
           imageId: "journalUnexpected",
           action: { label: "Read the story", href: "/portfolio" },
         },
@@ -529,6 +559,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           date: "09.02.25",
           category: "A few thoughts",
           title: "Making photographs that feel like your own",
+          slug: "photographs-that-feel-like-your-own",
+          body: "The photographs that feel most like us are rarely the ones where everything is perfectly arranged. They are the familiar gestures, the crooked smile, the way someone reaches for your hand without thinking.\n\nI want a photograph to feel less like a pose and more like a place you can return to. A record of how it felt to be there, with all the ordinary details that turn out not to be ordinary at all.",
           imageId: "journalOwn",
           action: { label: "Read the story", href: "/portfolio" },
         },

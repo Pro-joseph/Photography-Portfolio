@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { JournalImage } from "@/components/journal-image";
 import { SiteLink } from "@/components/site-link";
 import { getSiteAppearance } from "@/lib/site-appearance";
+import { getJournalStorySlug } from "@/lib/site-content";
 import { getSiteContent } from "@/lib/site-content-data";
 import { notFound } from "next/navigation";
 
@@ -31,18 +32,24 @@ export default async function JournalPage() {
       {content.visibility.sections.journal.stories ? (
         <section className="journal-list">
           {copy.stories.map((story, index) => (
-            <article className={`journal-card${index === 0 ? " journal-featured" : ""}`} key={story.title}>
-              <JournalImage
-                sizes={index === 0 ? "(max-width: 760px) 100vw, 60vw" : "(max-width: 760px) 100vw, 30vw"}
-                src={appearance.images[story.imageId]}
-              />
-              <div className="journal-card-copy">
-                <p className="eyebrow">{story.category} · {story.date}</p>
-                <h2>{story.title}</h2>
-                <SiteLink className="text-link" href={story.action.href}>
-                  {story.action.label} <ArrowUpRight size={15} />
-                </SiteLink>
-              </div>
+            <article className={`journal-card${index === 0 ? " journal-featured" : ""}`} key={`${story.slug}-${story.title}-${index}`}>
+              <SiteLink
+                aria-label={`${story.action.label}: ${story.title}`}
+                className="journal-card-link"
+                href={`/journal/${getJournalStorySlug(copy.stories, index)}`}
+              >
+                <JournalImage
+                  sizes={index === 0 ? "(max-width: 760px) 100vw, 60vw" : "(max-width: 760px) 100vw, 30vw"}
+                  src={appearance.images[story.imageId]}
+                />
+                <div className="journal-card-copy">
+                  <p className="eyebrow">{story.category} · {story.date}</p>
+                  <h2>{story.title}</h2>
+                  <span className="text-link">
+                    {story.action.label} <ArrowUpRight aria-hidden="true" size={15} />
+                  </span>
+                </div>
+              </SiteLink>
             </article>
           ))}
         </section>

@@ -1764,6 +1764,14 @@ figure {
   min-width: 0;
 }
 
+.journal-card-link {
+  display: block;
+}
+
+.journal-card-link:focus-visible {
+  outline-offset: 7px;
+}
+
 .journal-featured {
   grid-column: span 2;
 }
@@ -1783,6 +1791,14 @@ figure {
   transform: none;
 }
 
+.journal-card-link .text-link {
+  transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.journal-card-link:hover .text-link {
+  color: var(--champagne);
+}
+
 .journal-card-copy {
   padding-top: 17px;
 }
@@ -1795,6 +1811,56 @@ figure {
   font-weight: 400;
   letter-spacing: -0.035em;
   line-height: 1.08;
+}
+
+.journal-story-page {
+  padding: 0 7.4% 120px;
+  animation: rise-in 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.journal-story-back {
+  padding: 32px 0;
+}
+
+.journal-story-header {
+  max-width: 850px;
+  margin: 35px auto 55px;
+  text-align: center;
+}
+
+.journal-story-header .eyebrow {
+  margin-bottom: 22px;
+}
+
+.journal-story-header h1 {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(52px, 7vw, 94px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+}
+
+.journal-story-image {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.journal-story-image .journal-image {
+  aspect-ratio: 1.8 / 1;
+}
+
+.journal-story-body {
+  max-width: 620px;
+  margin: 60px auto 0;
+}
+
+.journal-story-body p {
+  margin: 0 0 25px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 2;
+  white-space: pre-line;
 }
 
 /* Contact */
@@ -3537,6 +3603,34 @@ figure {
 
   .project-page {
     padding: 0 5% 80px;
+  }
+
+  .journal-story-page {
+    padding: 0 5% 80px;
+  }
+
+  .journal-story-back {
+    padding: 22px 0;
+  }
+
+  .journal-story-header {
+    margin: 33px auto 38px;
+  }
+
+  .journal-story-header h1 {
+    font-size: clamp(43px, 12vw, 68px);
+  }
+
+  .journal-story-image .journal-image {
+    aspect-ratio: 1.15 / 1;
+  }
+
+  .journal-story-body {
+    margin-top: 34px;
+  }
+
+  .journal-story-body p {
+    font-size: 13px;
   }
 
   .project-back {
@@ -7253,7 +7347,8 @@ body:has(.project-page) .text-link:hover {
 }
 
 .site-content-field input,
-.site-content-field textarea {
+.site-content-field textarea,
+.site-content-field select {
   width: 100%;
   min-height: 40px;
   border: 1px solid #d5ccbd;
@@ -7273,6 +7368,7 @@ body:has(.project-page) .text-link:hover {
 
 .site-content-field input:focus-visible,
 .site-content-field textarea:focus-visible,
+.site-content-field select:focus-visible,
 .site-content-section-nav button:focus-visible,
 .site-content-item-actions button:focus-visible,
 .site-content-add-link:focus-visible {

@@ -7,6 +7,7 @@ import {
   siteContentSchema,
   type SiteContent,
 } from "@/lib/site-content";
+import { siteAppearanceImageSlots } from "@/lib/site-appearance-config";
 
 type Props = {
   initialContent: SiteContent;
@@ -90,6 +91,23 @@ function EditorField({
   onChange: (path: string[], nextValue: unknown) => void;
 }) {
   if (fieldKey === "imageId" && typeof value === "string") {
+    if (path[0] === "pages" && path[1] === "journal" && path[2] === "stories") {
+      return (
+        <label className="site-content-field">
+          <span>Story image</span>
+          <select
+            onChange={(event) => onChange(path, event.target.value)}
+            value={value}
+          >
+            {siteAppearanceImageSlots
+              .filter((slot) => slot.group === "Journal")
+              .map((slot) => (
+                <option key={slot.id} value={slot.id}>{slot.label}</option>
+              ))}
+          </select>
+        </label>
+      );
+    }
     return (
       <div className="site-content-fixed-field">
         <span>Image slot</span>
@@ -144,6 +162,7 @@ function EditorField({
 
   if (Array.isArray(value)) {
     const canManageLinks = fieldKey === "links";
+    const canManageStories = path.join(".") === "pages.journal.stories";
     const maxLinks = path[0] === "navigation" ? 10 : 12;
     return (
       <fieldset className="site-content-array">
@@ -162,7 +181,7 @@ function EditorField({
                   path={itemPath}
                   value={item}
                 />
-                {canManageLinks ? (
+                {canManageLinks || canManageStories ? (
                   <div className="site-content-item-actions">
                     <button
                       disabled={index === 0}
@@ -199,14 +218,27 @@ function EditorField({
             );
           })}
         </div>
-        {canManageLinks ? (
+        {canManageLinks || canManageStories ? (
           <button
             className="site-content-add-link"
-            disabled={value.length >= maxLinks}
-            onClick={() => onChange(path, [...value, { label: "New link", href: "/contact" }])}
+            disabled={canManageStories ? value.length >= 30 : value.length >= maxLinks}
+            onClick={() => onChange(path, [
+              ...value,
+              canManageStories
+                ? {
+                    date: "New story",
+                    category: "Journal",
+                    title: "A new story",
+                    slug: "",
+                    body: "Write your story here.",
+                    imageId: "journalSummer",
+                    action: { label: "Read the story", href: "/journal" },
+                  }
+                : { label: "New link", href: "/contact" },
+            ])}
             type="button"
           >
-            + Add link
+            {canManageStories ? "+ Add story" : "+ Add link"}
           </button>
         ) : null}
       </fieldset>
