@@ -11,7 +11,12 @@ import {
   type SiteAppearanceImageId,
 } from "@/lib/site-appearance-config";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
-import { MAX_SITE_IMAGE_BYTES } from "@/lib/image-optimization-options";
+import { optimizeImage } from "@/lib/optimize-image";
+import {
+  MAX_SITE_IMAGE_BYTES,
+  MAX_SITE_UPLOAD_BYTES,
+  WEBP_QUALITY,
+} from "@/lib/image-optimization-options";
 
 type Props = {
   initialAppearance: SiteAppearance;
@@ -128,16 +133,28 @@ export function SiteAppearancePanel({
     }
 
     if (file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
-      setMessage({ error: true, text: "Choose an image no larger than 12 MB." });
+      setMessage({
+        error: true,
+        text: "Choose a JPEG, PNG, WebP or AVIF image no larger than 100 MB.",
+      });
       return;
     }
 
     setBusyImageId(imageId);
     setMessage(null);
     try {
+      const optimized = await optimizeImage(
+        file,
+        () => {},
+        WEBP_QUALITY,
+        MAX_SITE_UPLOAD_BYTES,
+      );
+      if (optimized.size > MAX_SITE_UPLOAD_BYTES) {
+        throw new Error("This photograph could not be reduced enough to upload. Choose a smaller image.");
+      }
       const formData = new FormData();
       formData.append("imageId", imageId);
-      formData.append("file", file);
+      formData.append("file", optimized, `${file.name.replace(/\.[^.]+$/, "")}.webp`);
       const response = await fetch("/api/admin/site-appearance", { method: "POST", body: formData });
       const result = await readResult(response);
       const imageUrl = result.url;
@@ -381,7 +398,7 @@ export function SiteAppearancePanel({
               <p className="eyebrow">03 · The photographs</p>
               <h3 id="appearance-images-heading">A picture in every place.</h3>
             </div>
-            <span>JPEG · PNG · WEBP · AVIF · 12 MB MAX</span>
+            <span>JPEG · PNG · WEBP · AVIF · 100 MB MAX</span>
           </div>
           {!imageCropSettingsReady ? (
             <p className="appearance-crop-migration-note">

@@ -10,7 +10,7 @@ import {
 import {
   MAX_IMAGE_DIMENSION,
   MAX_OPTIMIZED_BYTES,
-  MAX_SITE_IMAGE_BYTES,
+  MAX_SITE_UPLOAD_BYTES,
   WEBP_QUALITY,
 } from "@/lib/image-optimization-options";
 import { scheduleStorageCleanup } from "@/lib/storage-cleanup";
@@ -172,9 +172,9 @@ export async function POST(request: Request) {
   if (!isImageId(imageId) || !isFile(file)) {
     return NextResponse.json({ error: "Choose a valid site image and photograph." }, { status: 400 });
   }
-  if (!imageTypes.has(file.type) || file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
+  if (!imageTypes.has(file.type) || file.size === 0 || file.size > MAX_SITE_UPLOAD_BYTES) {
     return NextResponse.json(
-      { error: "Choose a JPEG, PNG, WebP or AVIF image no larger than 12 MB." },
+      { error: "Choose a JPEG, PNG, WebP or AVIF image no larger than 4 MB after optimization." },
       { status: 400 },
     );
   }

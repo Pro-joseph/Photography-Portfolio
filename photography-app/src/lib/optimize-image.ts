@@ -11,11 +11,12 @@ export function optimizeImage(
   file: File,
   onProgress: (progress: number) => void,
   quality = WEBP_QUALITY,
+  maxSizeBytes = MAX_OPTIMIZED_BYTES,
 ): Promise<File> {
   return imageCompression(file, {
     fileType: "image/webp",
     initialQuality: quality,
-    maxSizeMB: MAX_OPTIMIZED_BYTES / (1024 * 1024),
+    maxSizeMB: maxSizeBytes / (1024 * 1024),
     maxWidthOrHeight: MAX_IMAGE_DIMENSION,
     onProgress,
     useWebWorker: true,
