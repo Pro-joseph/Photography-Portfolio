@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { ImmersiveImageViewer } from "@/components/immersive-image-viewer";
+import { cropPositionStyle } from "@/lib/image-crop";
 import type { PortfolioProject } from "@/lib/site";
 
 export function ProjectGallery({ project }: { project: PortfolioProject }) {
@@ -30,6 +31,7 @@ export function ProjectGallery({ project }: { project: PortfolioProject }) {
               priority={index === 0}
               sizes="(max-width: 760px) 100vw, 80vw"
               src={image.src}
+              style={{ objectPosition: cropPositionStyle(image.cropPosition) }}
             />
             {image.caption ? <span className="project-gallery-caption">{image.caption}</span> : null}
           </button>

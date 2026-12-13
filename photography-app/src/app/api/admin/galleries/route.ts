@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
-import { attachAdminGalleryImageUrls } from "@/lib/projects";
+import { getAdminGalleryData } from "@/lib/projects";
 
 const gallerySchema = z.object({
   title: z.string().trim().min(2).max(100),
@@ -42,23 +42,12 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Studio admin access is required." }, { status: 403 });
   }
-  const { data, error } = await supabase
-    .from("galleries")
-    .select(
-      "id, slug, title, category, layout_variant, featured, featured_position, location, shot_at, description, published, created_at, cover_image, gallery_images(id, image_url, public_path, alt_text, caption, position)",
-    )
-    .order("created_at", { ascending: false })
-    .order("position", { referencedTable: "gallery_images", ascending: true });
-  if (error) {
-    console.error("Could not retrieve studio galleries.", error);
-    return NextResponse.json({ error: "Could not load galleries." }, { status: 500 });
-  }
   try {
-    const galleries = await attachAdminGalleryImageUrls(supabase, data);
+    const galleries = await getAdminGalleryData(supabase);
     return NextResponse.json({ galleries });
   } catch (previewError) {
-    console.error("Could not secure admin gallery previews.", previewError);
-    return NextResponse.json({ error: "Could not load gallery previews." }, { status: 500 });
+    console.error("Could not load studio gallery data.", previewError);
+    return NextResponse.json({ error: "Could not load galleries." }, { status: 500 });
   }
 }
 

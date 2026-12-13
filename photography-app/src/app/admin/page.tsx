@@ -49,6 +49,7 @@ export default async function AdminPage() {
         initialCustomImageIds={appearanceState.customImageIds}
         initialSiteName={appearanceState.siteName}
         initialGalleries={galleries}
+        imageCropSettingsReady={appearanceState.imageCropSettingsReady}
         siteNameDatabaseReady={appearanceState.siteNameDatabaseReady}
       />
     </main>

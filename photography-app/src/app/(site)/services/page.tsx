@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
@@ -71,6 +72,7 @@ export default async function ServicesPage() {
                 fill
                 sizes="(max-width: 700px) 35vw, 24vw"
                 src={appearance.images[service.image]}
+                style={{ objectPosition: cropPositionStyle(appearance.imageCrops[service.image]) }}
               />
             </div>
             <div className="service-row-title">

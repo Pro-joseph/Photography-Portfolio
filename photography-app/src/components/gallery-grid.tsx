@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImmersiveImageViewer } from "@/components/immersive-image-viewer";
+import { cropPositionStyle } from "@/lib/image-crop";
 import { categories, type PortfolioProject } from "@/lib/site";
 
 export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
@@ -85,6 +86,7 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
                         priority={firstIndex + index < 2}
                         sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 40vw"
                         src={image.src}
+                        style={{ objectPosition: cropPositionStyle(image.cropPosition) }}
                       />
                       <span className="editorial-image-caption">
                         <span>{project.title}</span>

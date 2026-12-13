@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default async function AboutPage() {
             fill
             sizes="(max-width: 760px) 100vw, 45vw"
             src={appearance.images.aboutPortrait}
+            style={{ objectPosition: cropPositionStyle(appearance.imageCrops.aboutPortrait) }}
           />
           <span>Usually behind the camera</span>
         </div>

@@ -22,6 +22,10 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+function isImageId(value: unknown): value is SiteAppearanceImageId {
+  return siteAppearanceImageSlots.some((slot) => slot.id === value);
+}
+
 const colorsSchema = z.object({
   page: z.string().regex(/^#[0-9a-f]{6}$/i),
   surface: z.string().regex(/^#[0-9a-f]{6}$/i),
@@ -31,10 +35,20 @@ const colorsSchema = z.object({
 const appearanceUpdateSchema = z.object({
   colors: colorsSchema.optional(),
   siteName: z.string().trim().min(2).max(80).optional(),
-}).strict().refine((value) => value.colors !== undefined || value.siteName !== undefined);
+  imageCrop: z.object({
+    imageId: z.string().refine(isImageId),
+    x: z.number().int().min(0).max(100),
+    y: z.number().int().min(0).max(100),
+  }).strict().optional(),
+}).strict().refine(
+  (value) =>
+    value.imageCrop !== undefined
+      ? value.colors === undefined && value.siteName === undefined
+      : value.colors !== undefined || value.siteName !== undefined,
+);
 
-function isImageId(value: unknown): value is SiteAppearanceImageId {
-  return siteAppearanceImageSlots.some((slot) => slot.id === value);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function isFile(entry: FormDataEntryValue | null): entry is File {
@@ -79,6 +93,37 @@ export async function PATCH(request: Request) {
     updates.surface_color = input.data.colors.surface;
     updates.text_color = input.data.colors.text;
     updates.accent_color = input.data.colors.accent;
+  }
+  if (input.data.imageCrop && !input.data.colors && input.data.siteName === undefined) {
+    const { data: crop, error: cropError } = await supabase.rpc("set_site_image_crop", {
+      p_image_id: input.data.imageCrop.imageId,
+      p_x: input.data.imageCrop.x,
+      p_y: input.data.imageCrop.y,
+    });
+    if (cropError) {
+      if (cropError.code === "42883" || cropError.code === "PGRST202") {
+        return NextResponse.json(
+          { error: "Apply supabase/migrations/008_image_crop_positions.sql before saving image framing." },
+          { status: 503 },
+        );
+      }
+      if (cropError.code === "42501") {
+        return NextResponse.json({ error: "Studio admin access is required." }, { status: 403 });
+      }
+      if (cropError.code === "22023") {
+        return NextResponse.json({ error: "Choose a valid image and crop position." }, { status: 400 });
+      }
+      console.error("Could not save site image framing.", cropError);
+      return NextResponse.json({ error: "Could not save site image framing." }, { status: 500 });
+    }
+    if (!isRecord(crop) || typeof crop.x !== "number" || typeof crop.y !== "number") {
+      console.error("The site image crop update returned an invalid result.");
+      return NextResponse.json({ error: "Could not confirm saved image framing." }, { status: 500 });
+    }
+    return NextResponse.json({
+      saved: true,
+      imageCrop: { imageId: input.data.imageCrop.imageId, x: crop.x, y: crop.y },
+    });
   }
 
   const { data, error } = await supabase

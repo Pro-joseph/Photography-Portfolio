@@ -2638,6 +2638,41 @@ figure {
   margin-top: 8px;
 }
 
+.admin-image-crop-details {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.admin-image-crop-details summary,
+.appearance-crop-editor summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-image-crop-details label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 8px;
+  margin-top: 8px;
+}
+
+.admin-image-crop-details input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #14422d;
+}
+
+.admin-image-crop-details output,
+.appearance-crop-controls output {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-image-crop-details .text-button {
+  margin-top: 8px;
+}
+
 .admin-replace-control {
   position: relative;
   overflow: hidden;
@@ -6162,6 +6197,42 @@ body:has(.project-page) .text-link:hover {
 
 .appearance-image-actions .text-button {
   padding: 7px 0;
+}
+
+.appearance-crop-editor {
+  border-top: 1px solid #e5ded3;
+  padding: 9px 12px 12px;
+  color: #655f55;
+  font-size: 9px;
+}
+
+.appearance-crop-controls {
+  display: grid;
+  gap: 10px;
+  padding-top: 9px;
+}
+
+.appearance-crop-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 9px;
+}
+
+.appearance-crop-controls input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #14422d;
+}
+
+.appearance-crop-controls .text-button {
+  justify-self: start;
+  padding: 5px 0;
+}
+
+.appearance-crop-migration-note {
+  margin: 0 0 14px;
+  color: #8b5e25;
+  font-size: 10px;
 }
 
 .site-appearance-panel .admin-message {

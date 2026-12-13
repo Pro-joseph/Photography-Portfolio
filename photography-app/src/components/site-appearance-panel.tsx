@@ -10,6 +10,7 @@ import {
   type SiteAppearanceColors,
   type SiteAppearanceImageId,
 } from "@/lib/site-appearance-config";
+import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import { MAX_SITE_IMAGE_BYTES } from "@/lib/image-optimization-options";
 
 type Props = {
@@ -18,9 +19,15 @@ type Props = {
   initialSiteName: string;
   databaseReady: boolean;
   siteNameDatabaseReady: boolean;
+  imageCropSettingsReady: boolean;
 };
 
-type ApiResult = { error?: string; warning?: string; url?: string };
+type ApiResult = {
+  error?: string;
+  warning?: string;
+  url?: string;
+  imageCrop?: CropPosition & { imageId: SiteAppearanceImageId };
+};
 type Message = { error: boolean; text: string };
 
 const colorFields: { id: keyof SiteAppearanceColors; label: string }[] = [
@@ -44,24 +51,28 @@ export function SiteAppearancePanel({
   initialSiteName,
   databaseReady,
   siteNameDatabaseReady,
+  imageCropSettingsReady,
 }: Props) {
   const router = useRouter();
   const [siteName, setSiteName] = useState(initialSiteName);
   const [savedSiteName, setSavedSiteName] = useState(initialSiteName);
   const [images, setImages] = useState(initialAppearance.images);
+  const [imageCrops, setImageCrops] = useState(initialAppearance.imageCrops);
+  const [savedImageCrops, setSavedImageCrops] = useState(initialAppearance.imageCrops);
   const [customImageIds, setCustomImageIds] = useState<Set<SiteAppearanceImageId>>(
     () => new Set(initialCustomImageIds),
   );
   const [colors, setColors] = useState(initialAppearance.colors);
   const [savedColors, setSavedColors] = useState(initialAppearance.colors);
   const [busyImageId, setBusyImageId] = useState<SiteAppearanceImageId | null>(null);
+  const [savingCropId, setSavingCropId] = useState<SiteAppearanceImageId | null>(null);
   const [savingColors, setSavingColors] = useState(false);
   const [savingSiteName, setSavingSiteName] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
   const colorsChanged = colorFields.some(({ id }) => colors[id] !== savedColors[id]);
   const siteNameChanged = siteName.trim() !== savedSiteName;
-  const imageActionBusy = busyImageId !== null;
+  const imageActionBusy = busyImageId !== null || savingCropId !== null;
   const previewStyle = {
     "--appearance-preview-page": colors.page,
     "--appearance-preview-surface": colors.surface,
@@ -115,6 +126,7 @@ export function SiteAppearancePanel({
       });
       return;
     }
+
     if (file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
       setMessage({ error: true, text: "Choose an image no larger than 12 MB." });
       return;
@@ -146,6 +158,46 @@ export function SiteAppearancePanel({
       });
     } finally {
       setBusyImageId(null);
+    }
+  }
+
+  function updateImageCrop(
+    imageId: SiteAppearanceImageId,
+    axis: keyof CropPosition,
+    value: number,
+  ) {
+    setImageCrops((current) => ({
+      ...current,
+      [imageId]: { ...current[imageId], [axis]: value },
+    }));
+  }
+
+  async function saveImageCrop(imageId: SiteAppearanceImageId) {
+    const crop = imageCrops[imageId];
+    setSavingCropId(imageId);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/site-appearance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageCrop: { imageId, ...crop } }),
+      });
+      const result = await readResult(response);
+      if (!response.ok || !result.imageCrop) {
+        throw new Error(result.error ?? "Could not save image framing.");
+      }
+      const savedCrop = { x: result.imageCrop.x, y: result.imageCrop.y };
+      setImageCrops((current) => ({ ...current, [imageId]: savedCrop }));
+      setSavedImageCrops((current) => ({ ...current, [imageId]: savedCrop }));
+      setMessage({ error: false, text: "Image framing saved for the public site." });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not save image framing.",
+      });
+    } finally {
+      setSavingCropId(null);
     }
   }
 
@@ -331,6 +383,11 @@ export function SiteAppearancePanel({
             </div>
             <span>JPEG · PNG · WEBP · AVIF · 12 MB MAX</span>
           </div>
+          {!imageCropSettingsReady ? (
+            <p className="appearance-crop-migration-note">
+              Apply supabase/migrations/008_image_crop_positions.sql to save crop framing.
+            </p>
+          ) : null}
           {Array.from(new Set(siteAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
             <div className="appearance-image-group" key={group}>
               <p className="eyebrow">{group}</p>
@@ -348,6 +405,7 @@ export function SiteAppearancePanel({
                             fill
                             sizes="(max-width: 700px) 100vw, 260px"
                             src={images[slot.id]}
+                            style={{ objectPosition: cropPositionStyle(imageCrops[slot.id]) }}
                             unoptimized
                           />
                           {isBusy ? <span className="appearance-image-loading">Saving image…</span> : null}
@@ -377,6 +435,68 @@ export function SiteAppearancePanel({
                             ) : null}
                           </div>
                         </div>
+                        <details className="appearance-crop-editor">
+                          <summary>Adjust crop</summary>
+                          <div className="appearance-crop-controls">
+                            <label>
+                              Horizontal <output>{imageCrops[slot.id].x}%</output>
+                              <input
+                                aria-label={`${slot.label} horizontal crop`}
+                                max={100}
+                                min={0}
+                                onChange={(event) =>
+                                  updateImageCrop(slot.id, "x", Number(event.target.value))
+                                }
+                                type="range"
+                                value={imageCrops[slot.id].x}
+                              />
+                            </label>
+                            <label>
+                              Vertical <output>{imageCrops[slot.id].y}%</output>
+                              <input
+                                aria-label={`${slot.label} vertical crop`}
+                                max={100}
+                                min={0}
+                                onChange={(event) =>
+                                  updateImageCrop(slot.id, "y", Number(event.target.value))
+                                }
+                                type="range"
+                                value={imageCrops[slot.id].y}
+                              />
+                            </label>
+                            <button
+                              className="text-button"
+                              disabled={
+                                imageActionBusy ||
+                                (imageCrops[slot.id].x === 50 && imageCrops[slot.id].y === 50)
+                              }
+                              onClick={() =>
+                                setImageCrops((current) => ({
+                                  ...current,
+                                  [slot.id]: { x: 50, y: 50 },
+                                }))
+                              }
+                              type="button"
+                            >
+                              Center crop
+                            </button>
+                            <button
+                              className="text-button"
+                              disabled={
+                                !imageCropSettingsReady ||
+                                imageActionBusy ||
+                                savingColors ||
+                                savingSiteName ||
+                                (imageCrops[slot.id].x === savedImageCrops[slot.id].x &&
+                                  imageCrops[slot.id].y === savedImageCrops[slot.id].y)
+                              }
+                              onClick={() => void saveImageCrop(slot.id)}
+                              type="button"
+                            >
+                              {savingCropId === slot.id ? "Saving…" : "Save framing"}
+                            </button>
+                          </div>
+                        </details>
                       </article>
                     );
                   })}

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cropPositionStyle } from "@/lib/image-crop";
 import type { PortfolioProject } from "@/lib/site";
 
 export function ProjectCard({
@@ -18,6 +19,7 @@ export function ProjectCard({
           fill
           sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 40vw"
           src={project.coverImage}
+          style={{ objectPosition: cropPositionStyle(project.coverCropPosition) }}
         />
         <span className="project-open" aria-hidden="true">↗</span>
       </div>

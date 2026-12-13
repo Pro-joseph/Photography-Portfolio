@@ -15,9 +15,15 @@ export const maxDuration = 60;
 
 const idSchema = z.string().uuid();
 const metadataSchema = z.object({
-  altText: z.string().trim().min(3).max(300),
+  altText: z.string().trim().min(3).max(300).optional(),
   caption: z.string().trim().max(300).optional().nullable(),
-});
+  cropX: z.number().int().min(0).max(100).optional(),
+  cropY: z.number().int().min(0).max(100).optional(),
+}).strict().refine(
+  (value) =>
+    (value.altText !== undefined || value.caption !== undefined) ||
+    (value.cropX !== undefined && value.cropY !== undefined),
+).refine((value) => (value.cropX === undefined) === (value.cropY === undefined));
 
 type RouteContext = { params: Promise<{ id: string; imageId: string }> };
 
@@ -39,20 +45,46 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
   const input = metadataSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) {
-    return NextResponse.json({ error: "Add alt text between 3 and 300 characters." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Add valid photograph details or a horizontal and vertical crop position." },
+      { status: 400 },
+    );
+  }
+
+  const updates: {
+    alt_text?: string;
+    caption?: string | null;
+    crop_x?: number;
+    crop_y?: number;
+  } = {};
+  if (input.data.altText !== undefined) updates.alt_text = input.data.altText;
+  if (input.data.caption !== undefined) updates.caption = input.data.caption?.trim() || null;
+  if (input.data.cropX !== undefined && input.data.cropY !== undefined) {
+    updates.crop_x = input.data.cropX;
+    updates.crop_y = input.data.cropY;
   }
 
   const { data, error } = await supabase
     .from("gallery_images")
-    .update({
-      alt_text: input.data.altText,
-      caption: input.data.caption?.trim() || null,
-    })
+    .update(updates)
     .eq("gallery_id", galleryId)
     .eq("id", imageId)
-    .select("id, alt_text, caption")
+    .select(
+      input.data.cropX !== undefined
+        ? "id, alt_text, caption, crop_x, crop_y"
+        : "id, alt_text, caption",
+    )
     .maybeSingle();
   if (error) {
+    if (
+      input.data.cropX !== undefined &&
+      (error.code === "42703" || error.code === "PGRST204")
+    ) {
+      return NextResponse.json(
+        { error: "Apply supabase/migrations/008_image_crop_positions.sql before saving image framing." },
+        { status: 503 },
+      );
+    }
     console.error("Could not update photograph details.", error);
     return NextResponse.json({ error: "Could not save photograph details." }, { status: 500 });
   }

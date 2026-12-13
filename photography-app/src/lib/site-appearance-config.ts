@@ -1,3 +1,5 @@
+import { CENTER_CROP_POSITION, type CropPosition } from "@/lib/image-crop";
+
 export const siteAppearanceImageSlots = [
   { id: "homeHero", label: "Homepage hero", group: "Homepage", column: "hero_image_path" },
   { id: "homeServices", label: "Homepage services image", group: "Homepage", column: "home_services_image_path" },
@@ -25,6 +27,7 @@ export type SiteAppearanceColors = {
 
 export type SiteAppearance = {
   images: Record<SiteAppearanceImageId, string>;
+  imageCrops: Record<SiteAppearanceImageId, CropPosition>;
   colors: SiteAppearanceColors;
 };
 
@@ -54,6 +57,20 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearance = {
       "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1300&q=85",
     journalOwn:
       "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1300&q=85",
+  },
+  imageCrops: {
+    homeHero: CENTER_CROP_POSITION,
+    homeServices: CENTER_CROP_POSITION,
+    aboutPortrait: CENTER_CROP_POSITION,
+    servicePortraits: CENTER_CROP_POSITION,
+    serviceWeddings: CENTER_CROP_POSITION,
+    serviceBrands: CENTER_CROP_POSITION,
+    serviceGatherings: CENTER_CROP_POSITION,
+    serviceObjects: CENTER_CROP_POSITION,
+    serviceTravel: CENTER_CROP_POSITION,
+    journalSummer: CENTER_CROP_POSITION,
+    journalUnexpected: CENTER_CROP_POSITION,
+    journalOwn: CENTER_CROP_POSITION,
   },
   colors: {
     page: "#0c0c0b",

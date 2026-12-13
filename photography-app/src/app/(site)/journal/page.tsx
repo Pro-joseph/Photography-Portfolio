@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
@@ -52,6 +53,7 @@ export default async function JournalPage() {
                 fill
                 sizes={index === 0 ? "(max-width: 760px) 100vw, 60vw" : "(max-width: 760px) 100vw, 30vw"}
                 src={appearance.images[story.image]}
+                style={{ objectPosition: cropPositionStyle(appearance.imageCrops[story.image]) }}
               />
             </div>
             <div className="journal-card-copy">

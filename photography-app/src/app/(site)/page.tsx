@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { ProjectCard } from "@/components/project-card";
 import { SectionTitle } from "@/components/section-title";
+import { cropPositionStyle } from "@/lib/image-crop";
 import { getHomepageProjects } from "@/lib/projects";
 import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
 import { site } from "@/lib/site";
@@ -26,6 +27,7 @@ export default async function HomePage() {
           priority
           sizes="100vw"
           src={appearance.images.homeHero}
+          style={{ objectPosition: cropPositionStyle(appearance.imageCrops.homeHero) }}
         />
         <div className="home-hero-shade" aria-hidden="true" />
         <div className="home-hero-copy">
@@ -122,6 +124,7 @@ export default async function HomePage() {
             fill
             sizes="(max-width: 760px) 100vw, 50vw"
             src={appearance.images.homeServices}
+            style={{ objectPosition: cropPositionStyle(appearance.imageCrops.homeServices) }}
           />
         </div>
         <div className="services-copy">

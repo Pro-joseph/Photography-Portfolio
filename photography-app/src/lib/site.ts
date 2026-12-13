@@ -1,3 +1,5 @@
+import type { CropPosition } from "@/lib/image-crop";
+
 export const site = {
   name: "Aurelle Studio",
   descriptor: "Photographer & image-maker",
@@ -32,6 +34,7 @@ export type PortfolioImage = {
   src: string;
   alt: string;
   caption?: string;
+  cropPosition?: CropPosition;
 };
 
 export type GalleryLayout = (typeof galleryLayouts)[number]["value"];
@@ -48,6 +51,7 @@ export type PortfolioProject = {
   date: string;
   description: string;
   coverImage: string;
+  coverCropPosition?: CropPosition;
   images: PortfolioImage[];
 };
 

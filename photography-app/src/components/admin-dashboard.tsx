@@ -23,6 +23,7 @@ import {
 } from "react";
 import { signOut } from "@/app/admin/actions";
 import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
+import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import {
   MAX_IMAGE_DIMENSION,
   MAX_ORIGINAL_BYTES,
@@ -40,6 +41,8 @@ type GalleryImage = {
   alt_text: string;
   caption: string | null;
   position: number;
+  crop_x: number;
+  crop_y: number;
   admin_image_url?: string;
   admin_image_error?: string;
 };
@@ -80,7 +83,13 @@ type ApiResult = {
   warning?: string;
   gallery?: Partial<Gallery>;
   galleries?: Gallery[];
-  image?: { id: string; alt_text: string; caption: string | null };
+  image?: {
+    id: string;
+    alt_text: string;
+    caption: string | null;
+    crop_x?: number;
+    crop_y?: number;
+  };
   uploaded?: { id: string; name: string; position: number };
   replaced?: boolean;
   cleanupPending?: boolean;
@@ -205,6 +214,8 @@ export function AdminDashboard({
     Record<string, { altText: string; caption: string }>
   >({});
   const [metadataSavingId, setMetadataSavingId] = useState<string | null>(null);
+  const [cropSavingId, setCropSavingId] = useState<string | null>(null);
+  const [cropDrafts, setCropDrafts] = useState<Record<string, CropPosition>>({});
   const [replacingImageId, setReplacingImageId] = useState<string | null>(null);
   const [replacementProgress, setReplacementProgress] = useState(0);
 
@@ -267,6 +278,10 @@ export function AdminDashboard({
       filesRef.current = next;
       return next;
     });
+  }
+
+  function cropForImage(image: GalleryImage) {
+    return cropDrafts[image.id] ?? { x: image.crop_x, y: image.crop_y };
   }
 
   function clearFileQueue() {
@@ -767,6 +782,8 @@ export function AdminDashboard({
                         ...photo,
                         alt_text: result.image?.alt_text ?? metadata.altText,
                         caption: result.image?.caption ?? (metadata.caption || null),
+                        crop_x: result.image?.crop_x ?? photo.crop_x,
+                        crop_y: result.image?.crop_y ?? photo.crop_y,
                       }
                     : photo,
                 ),
@@ -784,6 +801,54 @@ export function AdminDashboard({
       setMessage({ error: true, text: error instanceof Error ? error.message : "Could not save photograph details." });
     } finally {
       setMetadataSavingId(null);
+    }
+  }
+
+  async function saveImageCrop(gallery: Gallery, image: GalleryImage) {
+    const crop = cropForImage(image);
+    setCropSavingId(image.id);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/admin/galleries/${gallery.id}/images/${image.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cropX: crop.x, cropY: crop.y }),
+      });
+      const result = await responseJson(response);
+      if (!response.ok || !result.image) {
+        throw new Error(result.error ?? "Could not save photograph framing.");
+      }
+      const savedCrop = {
+        x: result.image.crop_x ?? crop.x,
+        y: result.image.crop_y ?? crop.y,
+      };
+      setGalleries((current) =>
+        current.map((item) =>
+          item.id === gallery.id
+            ? {
+                ...item,
+                gallery_images: item.gallery_images.map((photo) =>
+                  photo.id === image.id
+                    ? { ...photo, crop_x: savedCrop.x, crop_y: savedCrop.y }
+                    : photo,
+                ),
+              }
+            : item,
+        ),
+      );
+      setCropDrafts((current) => {
+        const next = { ...current };
+        delete next[image.id];
+        return next;
+      });
+      setMessage({ error: false, text: "Photograph framing saved for the site." });
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not save photograph framing.",
+      });
+    } finally {
+      setCropSavingId(null);
     }
   }
 
@@ -959,6 +1024,7 @@ export function AdminDashboard({
                 altText: image.alt_text,
                 caption: image.caption ?? "",
               };
+              const crop = cropForImage(image);
 
               return (
                 <article
@@ -990,6 +1056,7 @@ export function AdminDashboard({
                         className="admin-image-card-image"
                         height={330}
                         src={image.admin_image_url ?? image.image_url}
+                        style={{ objectPosition: cropPositionStyle(crop) }}
                         width={440}
                       />
                     )}
@@ -1043,6 +1110,73 @@ export function AdminDashboard({
                           type="button"
                         >
                           {metadataSavingId === image.id ? "Saving…" : "Save details"}
+                        </button>
+                      </details>
+                      <details className="admin-image-crop-details">
+                        <summary>Adjust framing</summary>
+                        <label>
+                          Horizontal <output>{crop.x}%</output>
+                          <input
+                            aria-label={`Horizontal crop for ${image.alt_text}`}
+                            max={100}
+                            min={0}
+                            onChange={(event) =>
+                              setCropDrafts((current) => ({
+                                ...current,
+                                [image.id]: {
+                                  ...(current[image.id] ?? crop),
+                                  x: Number(event.target.value),
+                                },
+                              }))
+                            }
+                            type="range"
+                            value={crop.x}
+                          />
+                        </label>
+                        <label>
+                          Vertical <output>{crop.y}%</output>
+                          <input
+                            aria-label={`Vertical crop for ${image.alt_text}`}
+                            max={100}
+                            min={0}
+                            onChange={(event) =>
+                              setCropDrafts((current) => ({
+                                ...current,
+                                [image.id]: {
+                                  ...(current[image.id] ?? crop),
+                                  y: Number(event.target.value),
+                                },
+                              }))
+                            }
+                            type="range"
+                            value={crop.y}
+                          />
+                        </label>
+                        <button
+                          className="text-button"
+                          disabled={isBusy || isUploading || cropSavingId !== null || (crop.x === 50 && crop.y === 50)}
+                          onClick={() =>
+                            setCropDrafts((current) => ({
+                              ...current,
+                              [image.id]: { x: 50, y: 50 },
+                            }))
+                          }
+                          type="button"
+                        >
+                          Center crop
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={
+                            isBusy ||
+                            isUploading ||
+                            cropSavingId !== null ||
+                            (crop.x === image.crop_x && crop.y === image.crop_y)
+                          }
+                          onClick={() => void saveImageCrop(selectedGallery, image)}
+                          type="button"
+                        >
+                          {cropSavingId === image.id ? "Saving…" : "Save framing"}
                         </button>
                       </details>
                     </div>

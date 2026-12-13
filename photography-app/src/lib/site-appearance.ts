@@ -5,6 +5,7 @@ import {
   type SiteAppearance,
   type SiteAppearanceImageColumn,
 } from "@/lib/site-appearance-config";
+import { normalizeCropPosition } from "@/lib/image-crop";
 import {
   createClient,
   isSupabaseConfigured,
@@ -14,11 +15,16 @@ import { site } from "@/lib/site";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type SiteAppearanceRow = Record<SiteAppearanceImageColumn, string | null> & {
+  image_crops?: unknown;
   page_color: string;
   surface_color: string;
   text_color: string;
   accent_color: string;
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
 
 async function loadSiteName(supabase: SupabaseClient) {
   const { data, error } = await supabase
@@ -59,17 +65,33 @@ export const getSiteAppearanceState = cache(async () => {
       appearance: DEFAULT_SITE_APPEARANCE,
       customImageIds: [],
       databaseReady: false,
+      imageCropSettingsReady: false,
       siteName: site.name,
       siteNameDatabaseReady: false,
     };
   }
 
   const supabase = createClient();
-  const { data, error } = await supabase
+  const appearanceColumns = "hero_image_path, home_services_image_path, about_portrait_path, services_portrait_path, services_weddings_path, services_brands_path, services_gatherings_path, services_objects_path, services_travel_path, journal_summer_path, journal_unexpected_path, journal_own_path, page_color, surface_color, text_color, accent_color";
+  const initialQuery = await supabase
     .from("site_appearance")
-    .select("hero_image_path, home_services_image_path, about_portrait_path, services_portrait_path, services_weddings_path, services_brands_path, services_gatherings_path, services_objects_path, services_travel_path, journal_summer_path, journal_unexpected_path, journal_own_path, page_color, surface_color, text_color, accent_color")
+    .select(`${appearanceColumns}, image_crops`)
     .eq("id", true)
     .maybeSingle();
+  let data: SiteAppearanceRow | null = initialQuery.data as unknown as SiteAppearanceRow | null;
+  let error = initialQuery.error;
+  let imageCropSettingsReady = true;
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    console.warn("Image crop settings are unavailable; apply migration 008_image_crop_positions.sql.");
+    const fallbackQuery = await supabase
+      .from("site_appearance")
+      .select(appearanceColumns)
+      .eq("id", true)
+      .maybeSingle();
+    data = fallbackQuery.data as unknown as SiteAppearanceRow | null;
+    error = fallbackQuery.error;
+    imageCropSettingsReady = false;
+  }
 
   if (error) {
     if (error.code === "PGRST205" || error.code === "42P01") {
@@ -78,6 +100,7 @@ export const getSiteAppearanceState = cache(async () => {
         appearance: DEFAULT_SITE_APPEARANCE,
         customImageIds: [],
         databaseReady: false,
+        imageCropSettingsReady: false,
         siteName: site.name,
         siteNameDatabaseReady: false,
       };
@@ -93,6 +116,12 @@ export const getSiteAppearanceState = cache(async () => {
 
   const row = data as SiteAppearanceRow;
   const images: SiteAppearance["images"] = { ...DEFAULT_SITE_APPEARANCE.images };
+  const imageCrops: SiteAppearance["imageCrops"] = { ...DEFAULT_SITE_APPEARANCE.imageCrops };
+  if (imageCropSettingsReady && isRecord(row.image_crops)) {
+    for (const slot of siteAppearanceImageSlots) {
+      imageCrops[slot.id] = normalizeCropPosition(row.image_crops[slot.id]);
+    }
+  }
   const customImagePaths = siteAppearanceImageSlots.flatMap((slot) => {
     const path = row[slot.column];
     return path ? [path] : [];
@@ -117,6 +146,7 @@ export const getSiteAppearanceState = cache(async () => {
   return {
     appearance: {
       images,
+      imageCrops,
       colors: {
         page: row.page_color,
         surface: row.surface_color,
@@ -128,6 +158,7 @@ export const getSiteAppearanceState = cache(async () => {
       .filter((slot) => Boolean(row[slot.column]))
       .map((slot) => slot.id),
     databaseReady: true,
+    imageCropSettingsReady,
     ...siteNameState,
   };
 });
