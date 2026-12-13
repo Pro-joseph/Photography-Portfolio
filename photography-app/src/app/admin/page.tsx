@@ -6,6 +6,7 @@ import { getAdminGalleries } from "@/lib/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { getSiteAppearanceState, getSiteName } from "@/lib/site-appearance";
+import { getSiteContentState } from "@/lib/site-content-data";
 
 export const dynamic = "force-dynamic";
 
@@ -36,9 +37,10 @@ export default async function AdminPage() {
 
   const { user } = await getAdminSession();
   if (!user) redirect("/admin/login");
-  const [galleries, appearanceState] = await Promise.all([
+  const [galleries, appearanceState, contentState] = await Promise.all([
     getAdminGalleries(),
     getSiteAppearanceState(),
+    getSiteContentState(),
   ]);
 
   return (
@@ -51,6 +53,8 @@ export default async function AdminPage() {
         initialGalleries={galleries}
         imageCropSettingsReady={appearanceState.imageCropSettingsReady}
         siteNameDatabaseReady={appearanceState.siteNameDatabaseReady}
+        initialContent={contentState.content}
+        contentDatabaseReady={contentState.databaseReady}
       />
     </main>
   );

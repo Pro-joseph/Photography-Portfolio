@@ -1,14 +1,23 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImmersiveImageViewer } from "@/components/immersive-image-viewer";
+import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { categories, type PortfolioProject } from "@/lib/site";
+import type { SiteContent } from "@/lib/site-content";
 
-export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
+export function GalleryGrid({
+  projects,
+  content,
+  viewerContent,
+}: {
+  projects: PortfolioProject[];
+  content: SiteContent["pages"]["portfolio"];
+  viewerContent: SiteContent["viewer"];
+}) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All work");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const visibleProjects = useMemo(
@@ -38,7 +47,7 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
 
   return (
     <>
-      <div className="filter-row" aria-label="Filter portfolio by category">
+      <div className="filter-row" aria-label={content.filterAriaLabel}>
         {categories.map((category) => (
           <button
             aria-pressed={selectedCategory === category}
@@ -50,10 +59,10 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
             }}
             type="button"
           >
-            {category}
+            {content.categoryLabels[category]}
           </button>
         ))}
-        <span className="filter-count">{photoCount} photographs</span>
+        <span className="filter-count">{photoCount} {content.photoCountLabel}</span>
       </div>
 
       {visibleProjects.length > 0 ? (
@@ -67,14 +76,16 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
                     <p className="eyebrow">{project.category} · {project.location}</p>
                     <h2>{project.title}</h2>
                   </div>
-                  <Link className="text-link" href={`/portfolio/${project.slug}`}>
-                    View story <ArrowUpRight aria-hidden="true" size={15} />
-                  </Link>
+                  <SiteLink className="text-link" href={`/portfolio/${project.slug}`}>
+                    {content.viewStoryLabel} <ArrowUpRight aria-hidden="true" size={15} />
+                  </SiteLink>
                 </header>
                 <div className={`editorial-grid layout-${project.layoutVariant}`}>
                   {project.images.map((image, index) => (
                     <button
-                      aria-label={`View ${image.alt} from ${project.title}`}
+                      aria-label={content.viewImageLabel
+                        .replace("{alt}", image.alt)
+                        .replace("{title}", project.title)}
                       className={`editorial-image editorial-image-${index + 1}`}
                       key={`${project.id}-${image.src}`}
                       onClick={() => setActiveIndex(firstIndex + index)}
@@ -102,29 +113,31 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
       ) : (
         <div aria-live="polite" className="gallery-empty-state">
           <p className="eyebrow">
-            {selectedCategory === "All work" ? "A note from the studio" : selectedCategory}
+            {selectedCategory === "All work"
+              ? content.empty.eyebrow
+              : content.categoryLabels[selectedCategory]}
           </p>
           <h2>
             {selectedCategory === "All work"
-              ? "The gallery is taking shape."
-              : "This collection is growing."}
+              ? content.empty.allTitle
+              : content.empty.categoryTitle}
           </h2>
           <p>
             {selectedCategory === "All work"
-              ? "New photographs are being gathered here. Let's start planning the one you want to tell."
-              : "There aren't any photographs in this collection just yet. Explore all work or start a conversation."}
+              ? content.empty.allBody
+              : content.empty.categoryBody}
           </p>
           {selectedCategory === "All work" ? (
-            <Link className="text-link" href="/contact">
-              Start a conversation <ArrowUpRight aria-hidden="true" size={16} />
-            </Link>
+            <SiteLink className="text-link" href={content.empty.startAction.href}>
+              {content.empty.startAction.label} <ArrowUpRight aria-hidden="true" size={16} />
+            </SiteLink>
           ) : (
             <button
               className="text-link"
               onClick={() => setSelectedCategory("All work")}
               type="button"
             >
-              View all work <ArrowUpRight aria-hidden="true" size={16} />
+              {content.empty.allAction} <ArrowUpRight aria-hidden="true" size={16} />
             </button>
           )}
         </div>
@@ -133,6 +146,7 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
       <ImmersiveImageViewer
         activeIndex={activeIndex}
         images={visibleImages}
+        content={viewerContent}
         onClose={() => setActiveIndex(null)}
         onIndexChange={setActiveIndex}
       />

@@ -1,35 +1,38 @@
 import type { Metadata } from "next";
 import { ContactForm } from "@/components/contact-form";
-import { site } from "@/lib/site";
+import { SiteLink } from "@/components/site-link";
+import { getSiteContent } from "@/lib/site-content-data";
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: "Start a conversation about portraits, weddings and brand photography.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return content.pages.contact.metadata;
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const content = await getSiteContent();
+  const copy = content.pages.contact;
   return (
     <main className="page-main contact-page" id="main-content">
       <section className="page-intro">
-        <p className="eyebrow">The first hello</p>
-        <h1>Tell me what<br />you&apos;re <em>imagining.</em></h1>
+        <p className="eyebrow">{copy.intro.eyebrow}</p>
+        <h1>
+          {copy.intro.titleFirst}<br />
+          {copy.intro.titleSecond} <em>{copy.intro.titleEmphasis}</em>
+        </h1>
         <div className="page-intro-foot">
-          <p>Big plans, half-formed ideas, a date you&apos;ve been dreaming about — I&apos;d love to hear.</p>
-          <span>USUALLY REPLIES WITHIN TWO WORKING DAYS</span>
+          <p>{copy.intro.body}</p>
+          <span>{copy.intro.aside}</span>
         </div>
       </section>
       <section className="contact-content">
         <div className="contact-details">
-          <p className="eyebrow">A note, a call, a coffee</p>
-          <h2>Start anywhere.</h2>
-          <p>
-            Share a few details below and I&apos;ll be in touch to hear more. No pressure, just a
-            conversation.
-          </p>
-          <a href={`mailto:${site.email}`}>{site.email}</a>
-          <a href={site.socialUrl} target="_blank" rel="noreferrer">Instagram ↗</a>
+          <p className="eyebrow">{copy.details.eyebrow}</p>
+          <h2>{copy.details.title}</h2>
+          <p>{copy.details.body}</p>
+          <SiteLink href={`mailto:${content.identity.email}`}>{content.identity.email}</SiteLink>
+          <SiteLink href={content.identity.socialUrl}>{content.identity.socialLabel} ↗</SiteLink>
         </div>
-        <ContactForm />
+        <ContactForm content={copy.form} />
       </section>
     </main>
   );

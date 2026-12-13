@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   Eye,
+  FileText,
   GripVertical,
   ImagePlus,
   Plus,
@@ -177,10 +178,12 @@ function statusLabel(status: QueueStatus) {
 export function AdminDashboard({
   initialGalleries,
   appearanceContent,
+  siteContent,
   siteName,
 }: {
   initialGalleries: Gallery[];
   appearanceContent: ReactNode;
+  siteContent: ReactNode;
   siteName: string;
 }) {
   const [galleries, setGalleries] = useState(initialGalleries);
@@ -207,9 +210,10 @@ export function AdminDashboard({
   const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
   const [sequenceView, setSequenceView] = useState<"grid" | "rhythm">("grid");
   const [activeStudioSection, setActiveStudioSection] = useState<
-    "upload" | "plates" | "optimization" | "appearance"
+    "upload" | "plates" | "optimization" | "appearance" | "content"
   >("upload");
   const [appearanceOpened, setAppearanceOpened] = useState(false);
+  const [contentOpened, setContentOpened] = useState(false);
   const [metadataDrafts, setMetadataDrafts] = useState<
     Record<string, { altText: string; caption: string }>
   >({});
@@ -264,6 +268,11 @@ export function AdminDashboard({
   function openAppearance() {
     setAppearanceOpened(true);
     setActiveStudioSection("appearance");
+  }
+
+  function openSiteContent() {
+    setContentOpened(true);
+    setActiveStudioSection("content");
   }
 
   useEffect(() => {
@@ -1267,7 +1276,7 @@ export function AdminDashboard({
   }
 
   return (
-    <div className={`admin-studio-layout admin-dashboard${activeStudioSection === "appearance" ? " is-appearance" : ""}`}>
+    <div className={`admin-studio-layout admin-dashboard${activeStudioSection === "appearance" || activeStudioSection === "content" ? " is-appearance" : ""}`}>
       <aside className="admin-panel admin-gallery-sidebar">
         <div className="admin-studio-brand">
           <Link className="wordmark" href="/" aria-label={`${siteName} home`}>
@@ -1321,6 +1330,18 @@ export function AdminDashboard({
           >
             <Eye aria-hidden="true" size={15} />
             Site appearance
+          </a>
+          <a
+            aria-current={activeStudioSection === "content" ? "page" : undefined}
+            className={activeStudioSection === "content" ? "is-current" : ""}
+            href="#site-content"
+            onClick={(event) => {
+              event.preventDefault();
+              openSiteContent();
+            }}
+          >
+            <FileText aria-hidden="true" size={15} />
+            Site content
           </a>
         </nav>
         <div className="admin-sidebar-create">
@@ -1644,7 +1665,10 @@ export function AdminDashboard({
       </aside>
 
       <main className="admin-studio-content">
-        <div className="admin-dashboard-view" hidden={activeStudioSection === "appearance"}>
+        <div
+          className="admin-dashboard-view"
+          hidden={activeStudioSection === "appearance" || activeStudioSection === "content"}
+        >
           <section aria-label="Active gallery" className="admin-story-header">
             <div className="admin-story-heading">
               <p className="eyebrow">
@@ -2015,6 +2039,16 @@ export function AdminDashboard({
             id="site-appearance"
           >
             {appearanceContent}
+          </section>
+        ) : null}
+        {contentOpened ? (
+          <section
+            aria-label="Site content"
+            className="admin-appearance-view"
+            hidden={activeStudioSection !== "content"}
+            id="site-content"
+          >
+            {siteContent}
           </section>
         ) : null}
       </main>

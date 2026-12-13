@@ -3,28 +3,33 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
+import { getSiteContent } from "@/lib/site-content-data";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteName = await getSiteName();
-  const title = `${siteName} — Photography with feeling`;
+  const [siteName, content] = await Promise.all([getSiteName(), getSiteContent()]);
+  const title = `${siteName} — ${content.pages.home.metadata.title}`;
   return {
     title: {
       default: title,
       template: `%s — ${siteName}`,
     },
+    description: content.pages.home.metadata.description,
     openGraph: {
       title,
-      description:
-        "Thoughtful portraits, fashion stories, and celebrations, photographed with feeling.",
+      description: content.pages.home.metadata.description,
       type: "website",
     },
   };
 }
 
 export default async function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [{ colors }, siteName] = await Promise.all([getSiteAppearance(), getSiteName()]);
+  const [{ colors }, siteName, content] = await Promise.all([
+    getSiteAppearance(),
+    getSiteName(),
+    getSiteContent(),
+  ]);
   const themeStyle = {
     "--site-page-color": colors.page,
     "--site-surface-color": colors.surface,
@@ -42,10 +47,20 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
 
   return (
     <div className="site-shell" style={themeStyle}>
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <SiteHeader siteName={siteName} />
+      <a className="skip-link" href={content.navigation.skipLinkHref}>
+        {content.navigation.skipLinkLabel}
+      </a>
+      <SiteHeader
+        content={{
+          ...content.navigation,
+          homeAriaLabel: content.identity.homeAriaLabel,
+          homeHref: content.identity.homeHref,
+          wordmarkNote: content.identity.wordmarkNote,
+        }}
+        siteName={siteName}
+      />
       {children}
-      <SiteFooter siteName={siteName} />
+      <SiteFooter content={content} siteName={siteName} />
     </div>
   );
 }

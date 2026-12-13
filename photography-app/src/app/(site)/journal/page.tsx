@@ -1,67 +1,48 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
+import { getSiteContent } from "@/lib/site-content-data";
 
-export const metadata: Metadata = {
-  title: "Journal",
-  description: "Notes from the road, recent sessions and little things worth remembering.",
-};
-
-const stories = [
-  {
-    date: "02.06.25",
-    category: "On the road",
-    title: "A slower kind of summer in Provence",
-    image: "journalSummer",
-  },
-  {
-    date: "18.04.25",
-    category: "Behind the frame",
-    title: "What happens when we leave room for the unexpected",
-    image: "journalUnexpected",
-  },
-  {
-    date: "09.02.25",
-    category: "A few thoughts",
-    title: "Making photographs that feel like your own",
-    image: "journalOwn",
-  },
-] as const;
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return content.pages.journal.metadata;
+}
 
 export default async function JournalPage() {
-  const appearance = await getSiteAppearance();
+  const [appearance, content] = await Promise.all([getSiteAppearance(), getSiteContent()]);
+  const copy = content.pages.journal;
 
   return (
     <main className="page-main journal-page" id="main-content">
       <section className="page-intro">
-        <p className="eyebrow">Field notes & passing thoughts</p>
-        <h1>A life in<br /><em>little frames.</em></h1>
+        <p className="eyebrow">{copy.intro.eyebrow}</p>
+        <h1>{copy.intro.titleFirst}<br /><em>{copy.intro.titleSecond}</em></h1>
         <div className="page-intro-foot">
-          <p>Stories from the places I go, the people I meet and the moments in between.</p>
-          <span>THE JOURNAL · FIELD NOTES</span>
+          <p>{copy.intro.body}</p>
+          <span>{copy.intro.aside}</span>
         </div>
       </section>
       <section className="journal-list">
-        {stories.map((story, index) => (
+        {copy.stories.map((story, index) => (
           <article className={`journal-card${index === 0 ? " journal-featured" : ""}`} key={story.title}>
             <div className="journal-image">
               <Image
                 alt=""
                 fill
                 sizes={index === 0 ? "(max-width: 760px) 100vw, 60vw" : "(max-width: 760px) 100vw, 30vw"}
-                src={appearance.images[story.image]}
-                style={{ objectPosition: cropPositionStyle(appearance.imageCrops[story.image]) }}
+                src={appearance.images[story.imageId]}
+                style={{ objectPosition: cropPositionStyle(appearance.imageCrops[story.imageId]) }}
               />
             </div>
             <div className="journal-card-copy">
               <p className="eyebrow">{story.category} · {story.date}</p>
               <h2>{story.title}</h2>
-              <Link className="text-link" href="/portfolio">
-                Read the story <ArrowUpRight size={15} />
-              </Link>
+              <SiteLink className="text-link" href={story.action.href}>
+                {story.action.label} <ArrowUpRight size={15} />
+              </SiteLink>
             </div>
           </article>
         ))}

@@ -4,12 +4,14 @@ import Image from "next/image";
 import { ArrowLeft, ArrowRight, Maximize, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PortfolioImage } from "@/lib/site";
+import type { SiteContent } from "@/lib/site-content";
 
 type ViewerImage = PortfolioImage & { projectTitle?: string; location?: string };
 
 type ImmersiveImageViewerProps = {
   images: ViewerImage[];
   activeIndex: number | null;
+  content: SiteContent["viewer"];
   title?: string;
   onClose: () => void;
   onIndexChange: (index: number) => void;
@@ -31,6 +33,7 @@ function touchDistance(
 export function ImmersiveImageViewer({
   images,
   activeIndex,
+  content,
   title,
   onClose,
   onIndexChange,
@@ -78,13 +81,13 @@ export function ImmersiveImageViewer({
       } else if (dialogRef.current?.requestFullscreen) {
         await dialogRef.current.requestFullscreen();
       } else {
-        setFullscreenError("Fullscreen is unavailable in this browser.");
+        setFullscreenError(content.fullscreenUnavailable);
       }
     } catch (error) {
       console.error("Could not change fullscreen viewer mode.", error);
-      setFullscreenError("Fullscreen could not be changed. Check your browser permissions.");
+      setFullscreenError(content.fullscreenError);
     }
-  }, []);
+  }, [content.fullscreenError, content.fullscreenUnavailable]);
 
   useEffect(() => {
     if (activeIndex === null) return;
@@ -145,7 +148,7 @@ export function ImmersiveImageViewer({
 
   return (
     <div
-      aria-label={title ? `${title} photograph viewer` : "Photograph viewer"}
+      aria-label={title ? `${title} ${content.title.toLowerCase()}` : content.title}
       aria-modal="true"
       className={`immersive-viewer${controlsVisible ? " controls-visible" : " controls-hidden"}`}
       onClick={(event) => {
@@ -155,7 +158,7 @@ export function ImmersiveImageViewer({
       role="dialog"
     >
       <button
-        aria-label="Close photograph viewer"
+        aria-label={content.closeLabel}
         className="viewer-button viewer-close"
         onClick={closeViewer}
         ref={closeRef}
@@ -164,7 +167,7 @@ export function ImmersiveImageViewer({
         <X aria-hidden="true" size={20} />
       </button>
       <div
-        aria-label="Photograph"
+        aria-label={content.photographLabel}
         className="viewer-stage"
         onClick={() => setControlsVisible((visible) => !visible)}
         onDoubleClick={() => setScale((value) => value === 1 ? 2 : 1)}
@@ -216,12 +219,14 @@ export function ImmersiveImageViewer({
           style={{ transform: `scale(${scale})` }}
         />
         <span aria-live="polite" className="sr-only">
-          Photograph {(activeIndex ?? 0) + 1} of {count}
+          {content.countAnnouncement
+            .replace("{current}", String((activeIndex ?? 0) + 1))
+            .replace("{count}", String(count))}
         </span>
       </div>
       <div className="viewer-controls">
         <button
-          aria-label="Previous photograph"
+          aria-label={content.previousLabel}
           className="viewer-button viewer-previous"
           onClick={showPrevious}
           type="button"
@@ -237,7 +242,7 @@ export function ImmersiveImageViewer({
           </span>
         </div>
         <button
-          aria-label="Next photograph"
+          aria-label={content.nextLabel}
           className="viewer-button viewer-next"
           onClick={showNext}
           type="button"
@@ -247,7 +252,7 @@ export function ImmersiveImageViewer({
       </div>
       <div className="viewer-tools">
         <button
-          aria-label="Zoom out"
+          aria-label={content.zoomOutLabel}
           className="viewer-button"
           disabled={scale <= 1}
           onClick={() => setScale((value) => Math.max(1, value - 0.25))}
@@ -256,7 +261,7 @@ export function ImmersiveImageViewer({
           <Minus aria-hidden="true" size={16} />
         </button>
         <button
-          aria-label="Zoom in"
+          aria-label={content.zoomInLabel}
           className="viewer-button"
           disabled={scale >= 3}
           onClick={() => setScale((value) => Math.min(3, value + 0.25))}
@@ -265,7 +270,7 @@ export function ImmersiveImageViewer({
           <Plus aria-hidden="true" size={16} />
         </button>
         <button
-          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          aria-label={isFullscreen ? content.exitFullscreenLabel : content.fullscreenLabel}
           className="viewer-button"
           onClick={() => void toggleFullscreen()}
           type="button"

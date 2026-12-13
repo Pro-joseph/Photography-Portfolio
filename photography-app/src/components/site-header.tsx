@@ -1,33 +1,38 @@
 "use client";
 
-import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-const links = [
-  { href: "/portfolio", label: "Portfolio" },
-  { href: "/about", label: "About" },
-  { href: "/services", label: "Services" },
-  { href: "/journal", label: "Journal" },
-];
+import { SiteLink } from "@/components/site-link";
+import type { SiteContent } from "@/lib/site-content";
 
-export function SiteHeader({ siteName }: { siteName: string }) {
+export function SiteHeader({
+  siteName,
+  content,
+}: {
+  siteName: string;
+  content: SiteContent["navigation"] & {
+    wordmarkNote: string;
+    homeHref: string;
+    homeAriaLabel: string;
+  };
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <header className={`site-header${menuOpen ? " menu-is-open" : ""}`}>
-      <Link
+      <SiteLink
         className="wordmark"
-        href="/"
-        aria-label={`${siteName} home`}
+        href={content.homeHref}
+        aria-label={content.homeAriaLabel.replace("{name}", siteName)}
         onClick={() => setMenuOpen(false)}
       >
         <span className="wordmark-name">{siteName}</span>
-        <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
-      </Link>
+        <span className="wordmark-note">{content.wordmarkNote}</span>
+      </SiteLink>
 
       <button
         aria-expanded={menuOpen}
-        aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+        aria-label={menuOpen ? content.closeMenuLabel : content.openMenuLabel}
         className="menu-toggle"
         onClick={() => setMenuOpen((open) => !open)}
         type="button"
@@ -35,19 +40,19 @@ export function SiteHeader({ siteName }: { siteName: string }) {
         {menuOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
 
-      <nav className={`main-nav${menuOpen ? " is-open" : ""}`} aria-label="Main navigation">
-        {links.map((link) => (
-          <Link href={link.href} key={link.href} onClick={() => setMenuOpen(false)}>
+      <nav className={`main-nav${menuOpen ? " is-open" : ""}`} aria-label={content.ariaLabel}>
+        {content.links.map((link, index) => (
+          <SiteLink href={link.href} key={`${link.href}-${index}`} onClick={() => setMenuOpen(false)}>
             {link.label}
-          </Link>
+          </SiteLink>
         ))}
-        <Link
+        <SiteLink
           className="nav-contact"
-          href="/contact"
+          href={content.contact.href}
           onClick={() => setMenuOpen(false)}
         >
-          Let&apos;s talk <span aria-hidden="true">↗</span>
-        </Link>
+          {content.contact.label} <span aria-hidden="true">↗</span>
+        </SiteLink>
       </nav>
     </header>
   );

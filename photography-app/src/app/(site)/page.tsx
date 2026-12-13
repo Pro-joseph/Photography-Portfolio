@@ -1,27 +1,37 @@
 import Image from "next/image";
-import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { ProjectCard } from "@/components/project-card";
 import { SectionTitle } from "@/components/section-title";
+import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { getHomepageProjects } from "@/lib/projects";
 import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
-import { site } from "@/lib/site";
+import { getSiteContent } from "@/lib/site-content-data";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata() {
+  const [siteName, content] = await Promise.all([getSiteName(), getSiteContent()]);
+  return {
+    title: { absolute: `${siteName} — ${content.pages.home.metadata.title}` },
+    description: content.pages.home.metadata.description,
+  };
+}
+
 export default async function HomePage() {
-  const [projects, appearance, siteName] = await Promise.all([
+  const [projects, appearance, siteName, content] = await Promise.all([
     getHomepageProjects(),
     getSiteAppearance(),
     getSiteName(),
+    getSiteContent(),
   ]);
+  const copy = content.pages.home;
 
   return (
     <main className="home-page" id="main-content">
       <section className="home-hero" aria-labelledby="home-title">
         <Image
-          alt="Mountain peaks fading into the morning mist"
+          alt={copy.hero.imageAlt}
           className="home-hero-image"
           fill
           priority
@@ -31,40 +41,39 @@ export default async function HomePage() {
         />
         <div className="home-hero-shade" aria-hidden="true" />
         <div className="home-hero-copy">
-          <p className="eyebrow"><span className="status-dot" /> {site.descriptor}</p>
-          <h1 id="home-title">Where the light<br /><em>finds us.</em></h1>
-          <p className="home-hero-intro">
-            Artful photographs for the people, places and in-between moments worth keeping.
-          </p>
-          <Link className="home-hero-link" href="#selected-work">
-            Explore the stories <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
+          <p className="eyebrow"><span className="status-dot" /> {content.identity.descriptor}</p>
+          <h1 id="home-title">{copy.hero.titleFirst}<br /><em>{copy.hero.titleSecond}</em></h1>
+          <p className="home-hero-intro">{copy.hero.intro}</p>
+          <SiteLink className="home-hero-link" href={copy.hero.action.href}>
+            {copy.hero.action.label} <ArrowUpRight aria-hidden="true" size={16} />
+          </SiteLink>
         </div>
         <div className="home-hero-caption">
           <span>{siteName}</span>
-          <span>Photographs made with feeling</span>
+          <span>{copy.hero.caption}</span>
         </div>
-        <a className="home-scroll-cue" href="#selected-work" aria-label="Scroll to selected work">
-          <span>Scroll to discover</span><ArrowDown aria-hidden="true" size={15} />
-        </a>
+        <SiteLink
+          aria-label={copy.hero.scrollAriaLabel}
+          className="home-scroll-cue"
+          href={copy.hero.scrollHref}
+        >
+          <span>{copy.hero.scrollLabel}</span><ArrowDown aria-hidden="true" size={15} />
+        </SiteLink>
       </section>
 
       <section className="intro-section">
-        <p className="eyebrow">A note on seeing</p>
+        <p className="eyebrow">{copy.intro.eyebrow}</p>
         <div className="intro-content">
           <h2>
-            A little less posed.<br />
-            A little more <em>you.</em>
+            {copy.intro.titleFirst}<br />
+            {copy.intro.titleSecond} <em>{copy.intro.titleEmphasis}</em>
           </h2>
           <div className="intro-aside">
             <span className="small-rule" />
-            <p>
-              I make photographs that feel like memory: honest, unhurried and full of the things
-              you only notice when you stay a little longer.
-            </p>
-            <Link className="text-link" href="/about">
-              A little about me <ArrowUpRight aria-hidden="true" size={15} />
-            </Link>
+            <p>{copy.intro.body}</p>
+            <SiteLink className="text-link" href={copy.intro.action.href}>
+              {copy.intro.action.label} <ArrowUpRight aria-hidden="true" size={15} />
+            </SiteLink>
           </div>
         </div>
       </section>
@@ -72,9 +81,9 @@ export default async function HomePage() {
       <section className="selected-section" id="selected-work">
         <div className="section-shell">
           <SectionTitle
-            eyebrow="A few recent stories"
-            title="Selected work"
-            detail="A collection of people, places and moments, each with a little of its own magic."
+            eyebrow={copy.selected.eyebrow}
+            title={copy.selected.title}
+            detail={copy.selected.detail}
           />
           {projects.length > 0 ? (
             <div className="featured-editorial-grid">
@@ -89,32 +98,29 @@ export default async function HomePage() {
           ) : (
             <div className="work-empty-state">
               <div>
-                <p className="eyebrow">A note from the studio</p>
-                <h3>The next story could be yours.</h3>
+                <p className="eyebrow">{copy.selected.emptyEyebrow}</p>
+                <h3>{copy.selected.emptyTitle}</h3>
               </div>
               <div className="work-empty-aside">
-                <p>
-                  New photographs are being gathered here. Let&apos;s start planning the one you
-                  want to tell.
-                </p>
-                <Link className="text-link" href="/contact">
-                  Start a conversation <ArrowUpRight aria-hidden="true" size={16} />
-                </Link>
+                <p>{copy.selected.emptyBody}</p>
+                <SiteLink className="text-link" href={copy.selected.emptyAction.href}>
+                  {copy.selected.emptyAction.label} <ArrowUpRight aria-hidden="true" size={16} />
+                </SiteLink>
               </div>
             </div>
           )}
-          <Link className="outline-link" href="/portfolio">
-            View the full portfolio <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
+          <SiteLink className="outline-link" href={copy.selected.allAction.href}>
+            {copy.selected.allAction.label} <ArrowUpRight aria-hidden="true" size={16} />
+          </SiteLink>
         </div>
       </section>
 
       <section className="quote-section">
         <div className="quote-mark" aria-hidden="true">“</div>
         <blockquote>
-          The best photographs don&apos;t ask you to look. They make you feel like you&apos;re there.
+          {copy.quote.text}
         </blockquote>
-        <p className="eyebrow">The way I like to work</p>
+        <p className="eyebrow">{copy.quote.eyebrow}</p>
       </section>
 
       <section className="services-strip">
@@ -128,25 +134,32 @@ export default async function HomePage() {
           />
         </div>
         <div className="services-copy">
-          <p className="eyebrow">Made for your kind of story</p>
-          <h2>Good things<br />happen <em>naturally.</em></h2>
-          <p>
-            Portraits that feel like you. A wedding day remembered as it really felt. A thoughtful
-            image library for the next chapter of your brand.
-          </p>
-          <Link className="text-link" href="/services">
-            Discover the sessions <ArrowUpRight aria-hidden="true" size={16} />
-          </Link>
+          <p className="eyebrow">{copy.services.eyebrow}</p>
+          <h2>
+            {copy.services.titleFirst}<br />
+            {copy.services.titleSecond} <em>{copy.services.titleEmphasis}</em>
+          </h2>
+          <p>{copy.services.body}</p>
+          <SiteLink className="text-link" href={copy.services.action.href}>
+            {copy.services.action.label} <ArrowUpRight aria-hidden="true" size={16} />
+          </SiteLink>
         </div>
       </section>
 
       <section className="contact-banner">
-        <p className="eyebrow">The beginning of something</p>
-        <h2>Have a story<br />in <em>mind?</em></h2>
-        <Link className="round-link" href="/contact" aria-label="Get in touch">
+        <p className="eyebrow">{copy.contact.eyebrow}</p>
+        <h2>
+          {copy.contact.titleFirst}<br />
+          {copy.contact.titleSecond} <em>{copy.contact.titleEmphasis}</em>
+        </h2>
+        <SiteLink
+          className="round-link"
+          href={copy.contact.actionHref}
+          aria-label={copy.contact.actionAriaLabel}
+        >
           <ArrowUpRight aria-hidden="true" size={23} />
-        </Link>
-        <span className="contact-note">Tell me what you&apos;re dreaming up. I&apos;d love to hear.</span>
+        </SiteLink>
+        <span className="contact-note">{copy.contact.note}</span>
       </section>
     </main>
   );

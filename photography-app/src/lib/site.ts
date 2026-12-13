@@ -2,10 +2,6 @@ import type { CropPosition } from "@/lib/image-crop";
 
 export const site = {
   name: "Aurelle Studio",
-  descriptor: "Photographer & image-maker",
-  email: "hello@example.com",
-  socialUrl: "https://www.instagram.com/",
-  location: "Available worldwide",
 };
 
 export const categories = [

@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { AdminDashboard } from "@/components/admin-dashboard";
 import { SiteAppearancePanel } from "@/components/site-appearance-panel";
+import { SiteContentPanel } from "@/components/site-content-panel";
 
 type Props = Pick<ComponentProps<typeof AdminDashboard>, "initialGalleries"> &
   Pick<
@@ -13,7 +14,8 @@ type Props = Pick<ComponentProps<typeof AdminDashboard>, "initialGalleries"> &
     | "databaseReady"
     | "siteNameDatabaseReady"
     | "imageCropSettingsReady"
-  >;
+  > &
+  Pick<ComponentProps<typeof SiteContentPanel>, "initialContent" | "contentDatabaseReady">;
 
 export function AdminWorkspace({
   initialGalleries,
@@ -23,6 +25,8 @@ export function AdminWorkspace({
   databaseReady,
   siteNameDatabaseReady,
   imageCropSettingsReady,
+  initialContent,
+  contentDatabaseReady,
 }: Props) {
   return (
     <AdminDashboard
@@ -34,6 +38,12 @@ export function AdminWorkspace({
           initialSiteName={initialSiteName}
           imageCropSettingsReady={imageCropSettingsReady}
           siteNameDatabaseReady={siteNameDatabaseReady}
+        />
+      }
+      siteContent={
+        <SiteContentPanel
+          contentDatabaseReady={contentDatabaseReady}
+          initialContent={initialContent}
         />
       }
       initialGalleries={initialGalleries}

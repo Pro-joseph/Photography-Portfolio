@@ -1,63 +1,56 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { SiteLink } from "@/components/site-link";
 import { cropPositionStyle } from "@/lib/image-crop";
 import { getSiteAppearance } from "@/lib/site-appearance";
+import { getSiteContent } from "@/lib/site-content-data";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "Meet the photographer behind the studio and learn how it works.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return content.pages.about.metadata;
+}
 
 export default async function AboutPage() {
-  const appearance = await getSiteAppearance();
+  const [appearance, content] = await Promise.all([getSiteAppearance(), getSiteContent()]);
+  const copy = content.pages.about;
 
   return (
     <main className="page-main" id="main-content">
       <section className="page-intro">
-        <p className="eyebrow">The person behind the lens</p>
-        <h1>Curious by<br /><em>nature.</em></h1>
+        <p className="eyebrow">{copy.intro.eyebrow}</p>
+        <h1>{copy.intro.titleFirst}<br /><em>{copy.intro.titleSecond}</em></h1>
         <div className="page-intro-foot">
-          <p>A photographer, people-watcher and collector of moments that ask to be kept.</p>
-          <span>BASED ANYWHERE THE LIGHT IS GOOD</span>
+          <p>{copy.intro.body}</p>
+          <span>{content.identity.location.toUpperCase()}</span>
         </div>
       </section>
       <section className="about-story">
         <div className="about-portrait">
           <Image
-            alt="A relaxed portrait in a sunlit room"
+            alt={copy.portraitAlt}
             fill
             sizes="(max-width: 760px) 100vw, 45vw"
             src={appearance.images.aboutPortrait}
             style={{ objectPosition: cropPositionStyle(appearance.imageCrops.aboutPortrait) }}
           />
-          <span>Usually behind the camera</span>
+          <span>{copy.portraitCaption}</span>
         </div>
         <div className="about-copy">
-          <p className="eyebrow">Hello, I&apos;m your photographer</p>
-          <h2>I believe the good stuff happens <em>in between.</em></h2>
-          <p>
-            The deep breath before the ceremony. The way the afternoon light lands on your kitchen
-            table. The laugh that arrives once you forget there&apos;s a camera in the room.
-          </p>
-          <p>
-            That&apos;s where I like to be: close enough to notice, far enough away for things to
-            unfold. My work is guided by feeling, a little curiosity and the belief that real life
-            is already beautiful.
-          </p>
-          <Link className="text-link" href="/contact">
-            Tell me your story <ArrowUpRight aria-hidden="true" size={15} />
-          </Link>
+          <p className="eyebrow">{copy.story.eyebrow}</p>
+          <h2>{copy.story.titleFirst} <em>{copy.story.titleSecond}</em></h2>
+          {copy.story.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          <SiteLink className="text-link" href={copy.story.action.href}>
+            {copy.story.action.label} <ArrowUpRight aria-hidden="true" size={15} />
+          </SiteLink>
         </div>
       </section>
       <section className="about-note">
-        <p className="eyebrow">A few things I bring along</p>
+        <p className="eyebrow">{copy.valuesEyebrow}</p>
         <div className="about-values">
-          <p>Patience <span>01</span></p>
-          <p>Curiosity <span>02</span></p>
-          <p>Good film <span>03</span></p>
-          <p>An open mind <span>04</span></p>
+          {copy.values.map((value, index) => (
+            <p key={`${value}-${index}`}>{value} <span>{String(index + 1).padStart(2, "0")}</span></p>
+          ))}
         </div>
       </section>
     </main>

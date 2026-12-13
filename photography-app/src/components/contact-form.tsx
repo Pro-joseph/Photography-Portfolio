@@ -2,10 +2,15 @@
 
 import { ArrowUpRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import type { SiteContent } from "@/lib/site-content";
 
 type FormStatus = { kind: "success" | "error"; message: string } | null;
 
-export function ContactForm() {
+export function ContactForm({
+  content,
+}: {
+  content: SiteContent["pages"]["contact"]["form"];
+}) {
   const [status, setStatus] = useState<FormStatus>(null);
   const [pending, setPending] = useState(false);
 
@@ -22,13 +27,13 @@ export function ContactForm() {
         body: JSON.stringify(data),
       });
       const result: { error?: string; message?: string } = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Your message could not be sent.");
+      if (!response.ok) throw new Error(result.error ?? content.deliveryError);
       form.reset();
-      setStatus({ kind: "success", message: result.message ?? "Thank you — your note is on its way." });
+      setStatus({ kind: "success", message: result.message ?? content.successMessage });
     } catch (error) {
       setStatus({
         kind: "error",
-        message: error instanceof Error ? error.message : "Your message could not be sent.",
+        message: error instanceof Error ? error.message : content.deliveryError,
       });
     } finally {
       setPending(false);
@@ -38,11 +43,11 @@ export function ContactForm() {
   return (
     <form className="contact-form" onSubmit={submit}>
       <div className="form-field">
-        <label htmlFor="contact-name">Your name *</label>
+        <label htmlFor="contact-name">{content.nameLabel}</label>
         <input id="contact-name" name="name" autoComplete="name" maxLength={100} required />
       </div>
       <div className="form-field">
-        <label htmlFor="contact-email">Email address *</label>
+        <label htmlFor="contact-email">{content.emailLabel}</label>
         <input
           id="contact-email"
           name="email"
@@ -53,38 +58,34 @@ export function ContactForm() {
         />
       </div>
       <div className="form-field">
-        <label htmlFor="contact-service">What are you dreaming up? *</label>
+        <label htmlFor="contact-service">{content.serviceLabel}</label>
         <select id="contact-service" name="service" defaultValue="" required>
-          <option value="" disabled>Choose a session</option>
-          <option>Portraits</option>
-          <option>Fashion & editorial</option>
-          <option>Wedding</option>
-          <option>Events</option>
-          <option>Commercial & product</option>
-          <option>Lifestyle & travel</option>
-          <option>Something else</option>
+          <option value="" disabled>{content.servicePlaceholder}</option>
+          {content.serviceOptions.map((option, index) => (
+            <option key={`${option.value}-${index}`} value={option.value}>{option.label}</option>
+          ))}
         </select>
       </div>
       <div className="form-field">
-        <label htmlFor="contact-date">When are you thinking?</label>
+        <label htmlFor="contact-date">{content.dateLabel}</label>
         <input id="contact-date" name="date" type="date" />
       </div>
       <div className="form-field full">
-        <label htmlFor="contact-message">A little about it *</label>
+        <label htmlFor="contact-message">{content.messageLabel}</label>
         <textarea
           id="contact-message"
           name="message"
           maxLength={3000}
-          placeholder="The people, the place, the feeling…"
+          placeholder={content.messagePlaceholder}
           required
         />
       </div>
       <div className="honeypot" aria-hidden="true">
-        <label htmlFor="contact-website">Leave this field empty</label>
+        <label htmlFor="contact-website">{content.honeypotLabel}</label>
         <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" />
       </div>
       <button className="contact-submit" disabled={pending} type="submit">
-        {pending ? "Sending your note…" : "Send your note"}
+        {pending ? content.pendingLabel : content.submitLabel}
         {!pending ? <ArrowUpRight aria-hidden="true" size={15} /> : null}
       </button>
       {status ? (

@@ -5,8 +5,15 @@ import { useState } from "react";
 import { ImmersiveImageViewer } from "@/components/immersive-image-viewer";
 import { cropPositionStyle } from "@/lib/image-crop";
 import type { PortfolioProject } from "@/lib/site";
+import type { SiteContent } from "@/lib/site-content";
 
-export function ProjectGallery({ project }: { project: PortfolioProject }) {
+export function ProjectGallery({
+  project,
+  viewerContent,
+}: {
+  project: PortfolioProject;
+  viewerContent: SiteContent["viewer"];
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const viewerImages = project.images.map((image) => ({
     ...image,
@@ -19,7 +26,7 @@ export function ProjectGallery({ project }: { project: PortfolioProject }) {
       <div className={`project-gallery layout-${project.layoutVariant}`}>
         {project.images.map((image, index) => (
           <button
-            aria-label={`View ${image.alt}`}
+            aria-label={viewerContent.openImageLabel.replace("{alt}", image.alt)}
             className={`project-gallery-image project-gallery-image-${index + 1}`}
             key={image.src}
             onClick={() => setActiveIndex(index)}
@@ -40,6 +47,7 @@ export function ProjectGallery({ project }: { project: PortfolioProject }) {
       <ImmersiveImageViewer
         activeIndex={activeIndex}
         images={viewerImages}
+        content={viewerContent}
         onClose={() => setActiveIndex(null)}
         onIndexChange={setActiveIndex}
         title={project.title}

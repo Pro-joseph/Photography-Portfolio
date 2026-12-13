@@ -1,0 +1,355 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  DEFAULT_SITE_CONTENT,
+  siteContentSchema,
+  type SiteContent,
+} from "@/lib/site-content";
+
+type Props = {
+  initialContent: SiteContent;
+  contentDatabaseReady: boolean;
+};
+
+type ContentSection = {
+  id: string;
+  label: string;
+  path: string[];
+};
+
+type ContentMessage = { error: boolean; text: string };
+
+const sections: ContentSection[] = [
+  { id: "identity", label: "Identity", path: ["identity"] },
+  { id: "navigation", label: "Header menu", path: ["navigation"] },
+  { id: "footer", label: "Footer", path: ["footer"] },
+  { id: "home", label: "Homepage", path: ["pages", "home"] },
+  { id: "about", label: "About", path: ["pages", "about"] },
+  { id: "services", label: "Services", path: ["pages", "services"] },
+  { id: "journal", label: "Journal", path: ["pages", "journal"] },
+  { id: "portfolio", label: "Portfolio", path: ["pages", "portfolio"] },
+  { id: "project", label: "Gallery stories", path: ["pages", "project"] },
+  { id: "contact", label: "Contact", path: ["pages", "contact"] },
+  { id: "privacy", label: "Privacy", path: ["pages", "privacy"] },
+  { id: "viewer", label: "Photo viewer", path: ["viewer"] },
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function readPath(value: unknown, path: string[]) {
+  let current = value;
+  for (const key of path) {
+    if (Array.isArray(current)) current = current[Number(key)];
+    else if (isRecord(current)) current = current[key];
+    else return undefined;
+  }
+  return current;
+}
+
+function updatePath(value: unknown, path: string[], nextValue: unknown): unknown {
+  if (path.length === 0) return nextValue;
+  const [key, ...remaining] = path;
+  if (Array.isArray(value)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= value.length) return value;
+    const next = [...value];
+    next[index] = updatePath(value[index], remaining, nextValue);
+    return next;
+  }
+  if (isRecord(value) && key) {
+    return { ...value, [key]: updatePath(value[key], remaining, nextValue) };
+  }
+  return value;
+}
+
+function humanize(value: string) {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function isLongText(key: string, value: string) {
+  return value.length > 110 || /(body|description|intro|paragraph|placeholder|message|statement|text)$/i.test(key);
+}
+
+function EditorField({
+  fieldKey,
+  path,
+  value,
+  onChange,
+}: {
+  fieldKey: string;
+  path: string[];
+  value: unknown;
+  onChange: (path: string[], nextValue: unknown) => void;
+}) {
+  if (fieldKey === "imageId" && typeof value === "string") {
+    return (
+      <div className="site-content-fixed-field">
+        <span>Image slot</span>
+        <code>{humanize(value)}</code>
+      </div>
+    );
+  }
+
+  if (typeof value === "string") {
+    const isHref = fieldKey === "href" || fieldKey.endsWith("Href") || fieldKey.endsWith("Url");
+    const useTextarea = !isHref && isLongText(fieldKey, value);
+    const label = fieldKey === "href" ? "Destination" : humanize(fieldKey);
+    return (
+      <label className="site-content-field">
+        <span>{label}</span>
+        {useTextarea ? (
+          <textarea
+            onChange={(event) => onChange(path, event.target.value)}
+            rows={Math.min(7, Math.max(3, Math.ceil(value.length / 90)))}
+            value={value}
+          />
+        ) : (
+          <input
+            onChange={(event) => onChange(path, event.target.value)}
+            placeholder={isHref ? "/contact or https://example.com" : undefined}
+            type="text"
+            value={value}
+          />
+        )}
+        {isHref ? (
+          <small>Use an internal path, #anchor, https://, mailto: or tel: link.</small>
+        ) : null}
+        {fieldKey === "email" ? (
+          <small>This controls public mail links; enquiry delivery still uses the CONTACT_EMAIL environment variable.</small>
+        ) : null}
+      </label>
+    );
+  }
+
+  if (Array.isArray(value)) {
+    const canManageLinks = fieldKey === "links";
+    const maxLinks = path[0] === "navigation" ? 10 : 12;
+    return (
+      <fieldset className="site-content-array">
+        <legend>{humanize(fieldKey)}</legend>
+        <div className="site-content-array-items">
+          {value.map((item, index) => {
+            const itemPath = [...path, String(index)];
+            return (
+              <fieldset className="site-content-array-item" key={`${path.join(".")}-${index}`}>
+                <legend>
+                  {humanize(fieldKey)} {String(index + 1).padStart(2, "0")}
+                </legend>
+                <EditorField
+                  fieldKey={`item ${index + 1}`}
+                  onChange={onChange}
+                  path={itemPath}
+                  value={item}
+                />
+                {canManageLinks ? (
+                  <div className="site-content-item-actions">
+                    <button
+                      disabled={index === 0}
+                      onClick={() => {
+                        const next = [...value];
+                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                        onChange(path, next);
+                      }}
+                      type="button"
+                    >
+                      Move up
+                    </button>
+                    <button
+                      disabled={index === value.length - 1}
+                      onClick={() => {
+                        const next = [...value];
+                        [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                        onChange(path, next);
+                      }}
+                      type="button"
+                    >
+                      Move down
+                    </button>
+                    <button
+                      disabled={value.length <= 1}
+                      onClick={() => onChange(path, value.filter((_, itemIndex) => itemIndex !== index))}
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : null}
+              </fieldset>
+            );
+          })}
+        </div>
+        {canManageLinks ? (
+          <button
+            className="site-content-add-link"
+            disabled={value.length >= maxLinks}
+            onClick={() => onChange(path, [...value, { label: "New link", href: "/contact" }])}
+            type="button"
+          >
+            + Add link
+          </button>
+        ) : null}
+      </fieldset>
+    );
+  }
+
+  if (isRecord(value)) {
+    return (
+      <fieldset className="site-content-object">
+        <legend>{humanize(fieldKey)}</legend>
+        <div className="site-content-fields">
+          {Object.entries(value).map(([key, child]) => (
+            <EditorField
+              fieldKey={key}
+              key={key}
+              onChange={onChange}
+              path={[...path, key]}
+              value={child}
+            />
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
+
+  return null;
+}
+
+export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<unknown>(initialContent);
+  const [savedContent, setSavedContent] = useState(initialContent);
+  const [activeSectionId, setActiveSectionId] = useState(sections[0].id);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<ContentMessage | null>(null);
+
+  const activeSection = sections.find((section) => section.id === activeSectionId) ?? sections[0];
+  const sectionValue = readPath(draft, activeSection.path);
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedContent);
+
+  function updateContent(path: string[], nextValue: unknown) {
+    setDraft((current: unknown) => updatePath(current, path, nextValue));
+    setMessage(null);
+  }
+
+  async function saveContent() {
+    const parsed = siteContentSchema.safeParse(draft);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      setMessage({
+        error: true,
+        text: issue
+          ? `Review ${issue.path.join(".")}: ${issue.message}`
+          : "Review the site content before saving.",
+      });
+      return;
+    }
+
+    setSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/site-content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; saved?: boolean };
+      if (!response.ok || !result.saved) {
+        throw new Error(result.error ?? "Could not save site content.");
+      }
+      setDraft(parsed.data);
+      setSavedContent(parsed.data);
+      setMessage({ error: false, text: "Site content saved and published." });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not save site content.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="admin-panel site-appearance-panel site-content-panel" aria-labelledby="site-content-heading">
+      <header className="admin-panel-header">
+        <h2 id="site-content-heading">Site content</h2>
+        <span>WORDS · LINKS · MENUS</span>
+      </header>
+      <div className="admin-panel-content">
+        <p className="appearance-intro">
+          Edit the words and destinations across the public site. Gallery titles and descriptions remain in each gallery&apos;s editor.
+        </p>
+        {!contentDatabaseReady ? (
+          <p className="appearance-setup-note">
+            Apply <code>supabase/migrations/009_site_content.sql</code> in Supabase before publishing content changes.
+          </p>
+        ) : null}
+        <div className="site-content-toolbar">
+          <nav aria-label="Content sections" className="site-content-section-nav">
+            {sections.map((section) => (
+              <button
+                aria-pressed={activeSectionId === section.id}
+                className={activeSectionId === section.id ? "is-current" : ""}
+                key={section.id}
+                onClick={() => {
+                  setActiveSectionId(section.id);
+                  setMessage(null);
+                }}
+                type="button"
+              >
+                {section.label}
+              </button>
+            ))}
+          </nav>
+          <div className="site-content-actions">
+            <button
+              className="text-button"
+              disabled={saving}
+              onClick={() => {
+                setDraft(DEFAULT_SITE_CONTENT);
+                setMessage({ error: false, text: "Default content loaded. Save to publish it." });
+              }}
+              type="button"
+            >
+              Restore defaults
+            </button>
+            <button
+              className="admin-button"
+              disabled={!contentDatabaseReady || !hasChanges || saving}
+              onClick={() => void saveContent()}
+              type="button"
+            >
+              {saving ? "Publishing…" : "Publish changes"}
+            </button>
+          </div>
+        </div>
+        {sectionValue !== undefined ? (
+          <div className="site-content-editor">
+            <EditorField
+              fieldKey={activeSection.label}
+              onChange={updateContent}
+              path={activeSection.path}
+              value={sectionValue}
+            />
+          </div>
+        ) : null}
+        {message ? (
+          <p
+            className={`admin-message${message.error ? " is-error" : ""}`}
+            role={message.error ? "alert" : "status"}
+          >
+            {message.text}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}

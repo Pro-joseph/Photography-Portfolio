@@ -1,33 +1,42 @@
-import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { site } from "@/lib/site";
+import { SiteLink } from "@/components/site-link";
+import type { SiteContent } from "@/lib/site-content";
 
-export function SiteFooter({ siteName }: { siteName: string }) {
+export function SiteFooter({
+  siteName,
+  content,
+}: {
+  siteName: string;
+  content: SiteContent;
+}) {
   return (
     <footer className="site-footer">
       <div className="footer-top">
         <div>
-          <p className="eyebrow">Have something in mind?</p>
-          <Link className="footer-invite" href="/contact">
-            Let&apos;s make it <span>meaningful.</span>
+          <p className="eyebrow">{content.footer.eyebrow}</p>
+          <SiteLink className="footer-invite" href={content.footer.inviteHref}>
+            {content.footer.inviteLead} <span>{content.footer.inviteEmphasis}</span>
             <ArrowUpRight aria-hidden="true" size={27} strokeWidth={1.2} />
-          </Link>
+          </SiteLink>
         </div>
-        <a className="footer-email" href={`mailto:${site.email}`}>
-          {site.email}
+        <a className="footer-email" href={`mailto:${content.identity.email}`}>
+          {content.identity.email}
         </a>
       </div>
       <div className="footer-bottom">
-        <Link className="footer-mark" href="/" aria-label={`${siteName} home`}>
+        <SiteLink
+          className="footer-mark"
+          href={content.identity.homeHref}
+          aria-label={content.identity.homeAriaLabel.replace("{name}", siteName)}
+        >
           {siteName}<span>®</span>
-        </Link>
-        <p>Photographs made with feeling. {new Date().getFullYear()}</p>
+        </SiteLink>
+        <p>{content.identity.footerStatement} {new Date().getFullYear()}</p>
         <div className="footer-links">
-          <Link href="/privacy">Privacy</Link>
-          <a href={site.socialUrl} target="_blank" rel="noreferrer">
-            Instagram ↗
-          </a>
-          <Link href="/admin/login">Studio login</Link>
+          {content.footer.links.map((link, index) => (
+            <SiteLink href={link.href} key={`${link.href}-${index}`}>{link.label}</SiteLink>
+          ))}
+          <SiteLink href={content.identity.socialUrl}>{content.identity.socialLabel} ↗</SiteLink>
         </div>
       </div>
     </footer>

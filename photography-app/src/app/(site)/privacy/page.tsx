@@ -1,31 +1,28 @@
 import type { Metadata } from "next";
-import { site } from "@/lib/site";
+import { getSiteContent } from "@/lib/site-content-data";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "How the studio handles enquiry and gallery information.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getSiteContent();
+  return content.pages.privacy.metadata;
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const content = await getSiteContent();
+  const copy = content.pages.privacy;
   return (
     <main className="page-main legal-page" id="main-content">
-      <p className="eyebrow">The practical details</p>
-      <h1>Your privacy<br /><em>matters.</em></h1>
-      <p className="legal-updated">Last updated: December 2026</p>
+      <p className="eyebrow">{copy.eyebrow}</p>
+      <h1>{copy.titleFirst}<br /><em>{copy.titleSecond}</em></h1>
+      <p className="legal-updated">{copy.updatedLabel} {copy.updatedDate}</p>
       <div className="legal-copy">
-        <h2>Information you share</h2>
-        <p>
-          When you send an enquiry, the information you provide is used only to respond to you and
-          discuss your photography project. Do not send sensitive personal information through this site.
-        </p>
-        <h2>Photographs and private galleries</h2>
-        <p>
-          Client photographs are shared only with the people authorized for that gallery. Gallery
-          access links should be treated as private. Please contact the studio if you need access
-          removed or have a concern about an image.
-        </p>
-        <h2>Contact</h2>
-        <p>For privacy questions, write to {site.email}.</p>
+        {copy.sections.map((section) => (
+          <section key={section.title}>
+            <h2>{section.title}</h2>
+            <p>{section.body}</p>
+          </section>
+        ))}
+        <h2>{copy.contactTitle}</h2>
+        <p>{copy.contactBody} <a href={`mailto:${content.identity.email}`}>{content.identity.email}</a>.</p>
       </div>
     </main>
   );
