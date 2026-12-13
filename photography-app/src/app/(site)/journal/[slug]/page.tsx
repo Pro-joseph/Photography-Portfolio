@@ -53,8 +53,8 @@ export default async function JournalStoryPage({ params }: JournalStoryPageProps
   return (
     <main className="page-main journal-story-page" id="main-content">
       <div className="journal-story-back">
-        <SiteLink className="text-link" href="/journal">
-          <ArrowLeft aria-hidden="true" size={15} /> Journal
+        <SiteLink className="text-link" href={`/journal?principle=${story.imageId}`}>
+          <ArrowLeft aria-hidden="true" size={15} /> {story.category}
         </SiteLink>
       </div>
       <header className="journal-story-header">

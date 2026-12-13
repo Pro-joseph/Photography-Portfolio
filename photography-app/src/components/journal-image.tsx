@@ -6,27 +6,31 @@ import { useState } from "react";
 export function JournalImage({
   src,
   sizes,
+  aspectRatio,
+  fit = "contain",
 }: {
   src: string;
   sizes: string;
+  aspectRatio?: number;
+  fit?: "contain" | "cover";
 }) {
-  const [aspectRatio, setAspectRatio] = useState<number | null>(null);
+  const [naturalAspectRatio, setNaturalAspectRatio] = useState<number | null>(null);
 
   return (
     <div
       className="journal-image"
-      style={aspectRatio ? { aspectRatio } : undefined}
+      style={aspectRatio ? { aspectRatio } : naturalAspectRatio ? { aspectRatio: naturalAspectRatio } : undefined}
     >
       <Image
         alt=""
         fill
         onLoad={(event) => {
           const { naturalWidth, naturalHeight } = event.currentTarget;
-          if (naturalHeight > 0) setAspectRatio(naturalWidth / naturalHeight);
+          if (!aspectRatio && naturalHeight > 0) setNaturalAspectRatio(naturalWidth / naturalHeight);
         }}
         sizes={sizes}
         src={src}
-        style={{ objectFit: "contain" }}
+        style={{ objectFit: fit }}
       />
     </div>
   );
