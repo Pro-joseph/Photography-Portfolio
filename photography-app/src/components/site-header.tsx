@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import { site } from "@/lib/site";
-
 const links = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/about", label: "About" },
@@ -12,7 +10,7 @@ const links = [
   { href: "/journal", label: "Journal" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({ siteName }: { siteName: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -20,10 +18,10 @@ export function SiteHeader() {
       <Link
         className="wordmark"
         href="/"
-        aria-label={`${site.name} home`}
+        aria-label={`${siteName} home`}
         onClick={() => setMenuOpen(false)}
       >
-        <span className="wordmark-name">Aurelle</span>
+        <span className="wordmark-name">{siteName}</span>
         <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
       </Link>
 

@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
+import {
+  ImageUploadError,
+  cleanupStoredGalleryImage,
+  prepareGalleryImage,
+  storeGalleryImage,
+} from "@/lib/gallery-image-storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -11,25 +16,11 @@ const idSchema = z.string().uuid();
 const reorderSchema = z.object({
   imageIds: z.array(z.string().uuid()).min(1).max(500),
 });
-const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
-const maxFileSize = 12 * 1024 * 1024;
-const maxFiles = 12;
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-function extensionForFormat(format: string | undefined) {
-  switch (format) {
-    case "jpeg":
-      return { extension: "jpg", contentType: "image/jpeg" };
-    case "png":
-      return { extension: "png", contentType: "image/png" };
-    case "webp":
-      return { extension: "webp", contentType: "image/webp" };
-    case "avif":
-      return { extension: "avif", contentType: "image/avif" };
-    default:
-      return null;
-  }
+function isFile(entry: FormDataEntryValue | null): entry is File {
+  return entry instanceof File;
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
@@ -81,6 +72,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!user) {
     return NextResponse.json({ error: "Studio admin access is required." }, { status: 403 });
   }
+
   const { data: gallery, error: galleryError } = await supabase
     .from("galleries")
     .select("id, cover_image")
@@ -92,13 +84,71 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   if (!gallery) return NextResponse.json({ error: "Gallery not found." }, { status: 404 });
 
-  const formData = await request.formData();
-  const files = formData.getAll("images").filter((entry): entry is File => entry instanceof File);
-  if (files.length === 0 || files.length > maxFiles) {
-    return NextResponse.json(
-      { error: `Choose between 1 and ${maxFiles} photographs at a time.` },
-      { status: 400 },
-    );
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Could not read the photograph upload." }, { status: 400 });
+  }
+
+  const original = formData.get("original");
+  const optimizedFile = formData.get("optimized");
+  const uploadRequestId = z.string().uuid().safeParse(formData.get("uploadRequestId"));
+  const altText = z.string().trim().min(3).max(300).safeParse(formData.get("altText"));
+  const caption = z.string().trim().max(300).safeParse(formData.get("caption") ?? "");
+  if (!isFile(original) || !isFile(optimizedFile) || !uploadRequestId.success ||
+      !altText.success || !caption.success) {
+    return NextResponse.json({ error: "Choose a valid photograph and add descriptive alt text." }, { status: 400 });
+  }
+
+  const { data: existingImage, error: existingError } = await supabase
+    .from("gallery_images")
+    .select("id, position, gallery_id")
+    .eq("upload_request_id", uploadRequestId.data)
+    .maybeSingle();
+  if (existingError) {
+    console.error("Could not check for a previous upload attempt.", existingError);
+    return NextResponse.json({ error: "Could not verify this upload attempt." }, { status: 500 });
+  }
+  if (existingImage) {
+    if (existingImage.gallery_id !== galleryId) {
+      return NextResponse.json({ error: "This upload request belongs to a different gallery." }, { status: 409 });
+    }
+    return NextResponse.json({
+      uploaded: {
+        id: existingImage.id,
+        name: original.name,
+        position: existingImage.position,
+      },
+    });
+  }
+
+  let prepared;
+  try {
+    prepared = await prepareGalleryImage(original, optimizedFile);
+  } catch (error) {
+    if (error instanceof ImageUploadError) {
+      return NextResponse.json(
+        { error: error.message, cleanupPending: error.cleanupPending },
+        { status: error.status },
+      );
+    }
+    console.error("Could not prepare uploaded photograph.", error);
+    return NextResponse.json({ error: "Could not prepare this photograph." }, { status: 500 });
+  }
+
+  let stored;
+  try {
+    stored = await storeGalleryImage(supabase, galleryId, uploadRequestId.data, prepared);
+  } catch (error) {
+    if (error instanceof ImageUploadError) {
+      return NextResponse.json(
+        { error: error.message, cleanupPending: error.cleanupPending },
+        { status: error.status },
+      );
+    }
+    console.error("Could not store uploaded photograph.", error);
+    return NextResponse.json({ error: "Could not store this photograph." }, { status: 500 });
   }
 
   const { data: lastImage, error: orderError } = await supabase
@@ -110,125 +160,93 @@ export async function POST(request: Request, { params }: RouteContext) {
     .maybeSingle();
   if (orderError) {
     console.error("Could not determine image ordering.", orderError);
-    return NextResponse.json({ error: "Could not prepare this gallery for uploads." }, { status: 500 });
+    const cleanup = await cleanupStoredGalleryImage(supabase, stored);
+    return NextResponse.json(
+      {
+        error: cleanup.pending > 0
+          ? "Could not prepare the gallery; storage cleanup is still pending."
+          : "Could not prepare this gallery for uploads.",
+        cleanupPending: cleanup.pending > 0,
+      },
+      { status: cleanup.pending > 0 ? 207 : 500 },
+    );
   }
 
-  let position = (lastImage?.position ?? -1) + 1;
-  let firstImageUrl: string | null = null;
-  const uploaded: { index: number; name: string; url: string }[] = [];
-  const failed: { index: number; name: string; error: string }[] = [];
-
-  for (const [index, file] of files.entries()) {
-    if (!imageTypes.has(file.type)) {
-      failed.push({ index, name: file.name, error: "Use a JPEG, PNG, WebP or AVIF image." });
-      continue;
-    }
-    if (file.size === 0 || file.size > maxFileSize) {
-      failed.push({ index, name: file.name, error: "Each image must be smaller than 12 MB." });
-      continue;
-    }
-    const altText = String(formData.get(`altText_${index}`) ?? "").trim();
-    const caption = String(formData.get(`caption_${index}`) ?? "").trim();
-    if (altText.length < 3 || altText.length > 300 || caption.length > 300) {
-      failed.push({ index, name: file.name, error: "Add descriptive alt text (3–300 characters)." });
-      continue;
-    }
-
-    const original = Buffer.from(await file.arrayBuffer());
-    let optimized: Buffer;
-    let originalExtension: string;
-    let originalContentType: string;
-    try {
-      const image = sharp(original, { limitInputPixels: 80_000_000 });
-      const metadata = await image.metadata();
-      const format = extensionForFormat(metadata.format);
-      if (!format || !metadata.width || !metadata.height) {
-        failed.push({ index, name: file.name, error: "The image format is not supported." });
-        continue;
-      }
-      optimized = await image
-        .rotate()
-        .resize({ width: 2600, height: 2600, fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 84, effort: 5 })
-        .toBuffer();
-      originalExtension = format.extension;
-      originalContentType = format.contentType;
-    } catch (error) {
-      console.warn("An uploaded file could not be decoded as an image.", error);
-      failed.push({ index, name: file.name, error: "This file could not be read as an image." });
-      continue;
-    }
-
-    const fileId = crypto.randomUUID();
-    const originalPath = `${galleryId}/${fileId}.${originalExtension}`;
-    const publicPath = `${galleryId}/${fileId}.webp`;
-    const originalUpload = await supabase.storage
-      .from("portfolio-originals")
-      .upload(originalPath, original, {
-        contentType: originalContentType,
-        upsert: false,
-      });
-    if (originalUpload.error) {
-      console.error("Could not store original photograph.", originalUpload.error);
-      failed.push({ index, name: file.name, error: "Could not store the original photograph." });
-      continue;
-    }
-
-    const publicUpload = await supabase.storage
-      .from("portfolio-public")
-      .upload(publicPath, optimized, { contentType: "image/webp", upsert: false });
-    if (publicUpload.error) {
-      console.error("Could not store optimized photograph.", publicUpload.error);
-      const cleanup = await supabase.storage.from("portfolio-originals").remove([originalPath]);
-      if (cleanup.error) console.error("Could not remove the incomplete original upload.", cleanup.error);
-      failed.push({ index, name: file.name, error: "Could not store the optimized photograph." });
-      continue;
-    }
-
-    const { data: publicUrl } = supabase.storage.from("portfolio-public").getPublicUrl(publicPath);
-    const { error: insertError } = await supabase.from("gallery_images").insert({
+  const position = (lastImage?.position ?? -1) + 1;
+  const { data: image, error: insertError } = await supabase
+    .from("gallery_images")
+    .insert({
       gallery_id: galleryId,
-      image_url: publicUrl.publicUrl,
-      original_path: originalPath,
-      public_path: publicPath,
-      alt_text: altText,
-      caption: caption || null,
+      image_url: stored.publicPath,
+      original_path: stored.originalPath,
+      public_path: stored.publicPath,
+      alt_text: altText.data,
+      caption: caption.data || null,
       position,
-    });
-    if (insertError) {
-      console.error("Could not save uploaded photograph metadata.", insertError);
-      const cleanup = await Promise.all([
-        supabase.storage.from("portfolio-originals").remove([originalPath]),
-        supabase.storage.from("portfolio-public").remove([publicPath]),
-      ]);
-      cleanup.forEach((result) => {
-        if (result.error) console.error("Could not remove an incomplete photograph upload.", result.error);
-      });
-      failed.push({ index, name: file.name, error: "Could not save this photograph to the gallery." });
-      continue;
+      upload_request_id: uploadRequestId.data,
+    })
+    .select("id, position")
+    .maybeSingle();
+  if (insertError) {
+    if (insertError.code === "23505") {
+      const { data: duplicate, error: duplicateError } = await supabase
+        .from("gallery_images")
+        .select("id, position, gallery_id")
+        .eq("upload_request_id", uploadRequestId.data)
+        .maybeSingle();
+      if (duplicateError) {
+        console.error("Could not verify an idempotent upload.", duplicateError);
+      }
+      if (duplicate?.gallery_id === galleryId) {
+        return NextResponse.json({
+          uploaded: { id: duplicate.id, name: original.name, position: duplicate.position },
+        });
+      }
     }
-
-    if (!gallery.cover_image && firstImageUrl === null) firstImageUrl = publicUrl.publicUrl;
-    uploaded.push({ index, name: file.name, url: publicUrl.publicUrl });
-    position += 1;
+    console.error("Could not save uploaded photograph metadata.", insertError);
+    const cleanup = await cleanupStoredGalleryImage(supabase, stored);
+    return NextResponse.json(
+      {
+        error: cleanup.pending > 0
+          ? "Could not save this photograph; storage cleanup is still pending."
+          : "Could not save this photograph to the gallery.",
+        cleanupPending: cleanup.pending > 0,
+      },
+      { status: cleanup.pending > 0 ? 207 : 500 },
+    );
   }
 
-  if (firstImageUrl) {
+  if (!image) {
+    const cleanup = await cleanupStoredGalleryImage(supabase, stored);
+    return NextResponse.json(
+      {
+        error: cleanup.pending > 0
+          ? "Could not confirm the saved photograph; cleanup is still pending."
+          : "Could not confirm the saved photograph.",
+        cleanupPending: cleanup.pending > 0,
+      },
+      { status: cleanup.pending > 0 ? 207 : 500 },
+    );
+  }
+
+  if (!gallery.cover_image) {
     const { error } = await supabase
       .from("galleries")
-      .update({ cover_image: firstImageUrl })
+      .update({ cover_image: stored.publicPath })
       .eq("id", galleryId);
     if (error) {
       console.error("Could not set the gallery cover image.", error);
       return NextResponse.json(
-        { uploaded, failed, warning: "Images were saved, but the cover image could not be set." },
+        {
+          uploaded: { id: image.id, name: original.name, position },
+          warning: "Photograph saved, but the gallery cover could not be updated.",
+        },
         { status: 207 },
       );
     }
   }
 
   return NextResponse.json(
-    { uploaded, failed },
-    { status: failed.length > 0 && uploaded.length === 0 ? 400 : 200 },
+    { uploaded: { id: image.id, name: original.name, position } },
   );
 }

@@ -23,9 +23,10 @@ Open [http://localhost:3000](http://localhost:3000). Without Supabase, public pa
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
 
-3. Apply `supabase/migrations/001_portfolio.sql` in the Supabase SQL editor. It creates galleries and image metadata, row-level security policies, and two storage buckets:
-   - `portfolio-public`: optimized WebP images available to site visitors.
+3. Apply `supabase/migrations/001_portfolio.sql`, `supabase/migrations/002_editorial_gallery.sql`, `supabase/migrations/003_site_appearance.sql`, `supabase/migrations/004_private_gallery_images.sql`, `supabase/migrations/005_site_name.sql`, and `supabase/migrations/006_gallery_deletion.sql` in the Supabase SQL editor. The migrations create galleries and image metadata, row-level security policies, and two storage buckets:
+   - `portfolio-public`: private optimized WebP images. Public pages use time-limited signed URLs for published gallery images and site-appearance images.
    - `portfolio-originals`: private originals accessible only to studio admins.
+   The second migration adds editorial layout and featured-work settings, upload idempotency, retryable storage cleanup, and secure draft previews. It also limits public access to optimized images in published galleries. The third migration enables site image and color settings. The fourth makes optimized gallery images private and migrates cover references to storage paths. The fifth adds the editable site name; the sixth adds transactional gallery deletion with retryable cleanup for its stored photographs. For an existing deployment, deploy this signed-URL code before applying the fourth migration.
 4. Create an administrator in Supabase Authentication, then set the user's **app metadata** to:
 
    ```json
@@ -33,9 +34,9 @@ Open [http://localhost:3000](http://localhost:3000). Without Supabase, public pa
    ```
 
    Set this in the Supabase dashboard or through a trusted server-side admin process. Never put a Supabase service-role key in browser code or `NEXT_PUBLIC_*` variables.
-5. Visit `/admin/login`. Create a gallery, add images with meaningful alt text, then publish it. Public portfolio pages read published galleries from Supabase.
+5. Visit `/admin/login`. Save a gallery as a draft, choose its editorial layout, and add images with meaningful alt text. The upload queue optimizes each image to WebP (maximum 2400 px, quality 86), stores the original privately, and shows per-image progress. Review the draft using its preview link, then publish it.
 
-The upload endpoint accepts JPEG, PNG, WebP, and AVIF files up to 12 MB each, processes them to WebP (maximum 2600 px), stores originals privately, and preserves image order and alt text.
+The admin workspace supports batches of up to 100 images, individual retries, drag-and-drop ordering, metadata edits, replacements, cover selection, and deletion. Reordering is saved atomically through `reorder_gallery_images`; any pending storage cleanup can be retried from the dashboard. The **Site appearance** panel controls the homepage, About, Services, and Journal photographs, plus the public color palette. Appearance uploads are optimized to WebP and only the public-sized image is stored. Gallery originals remain private.
 
 ## Contact email
 
@@ -60,9 +61,12 @@ Verify the sender domain with Resend before production. If email is not configur
 ## Routes
 
 - `/` — editorial homepage
-- `/portfolio` and `/portfolio/[slug]` — filterable gallery and individual stories
+- `/portfolio` and `/portfolio/[slug]` — editorial galleries and individual stories with an immersive viewer
 - `/about`, `/services`, `/journal`, `/contact`, `/privacy`
 - `/admin/login` and `/admin` — protected gallery management
 - `/api/contact` — validated enquiry email
 - `/api/admin/galleries` — authenticated gallery creation and listing
-- `/api/admin/galleries/[id]/images` — authenticated photo upload and optimization
+- `/api/admin/galleries/[id]/images` — authenticated photo upload and atomic reordering
+- `/api/admin/galleries/[id]/images/[imageId]` — metadata, replacement, and deletion
+- `/api/admin/storage-cleanup` — retry authenticated storage cleanup jobs
+- `/api/admin/site-appearance` — authenticated site image and color settings

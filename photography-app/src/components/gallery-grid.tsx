@@ -1,89 +1,39 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { categories, type PortfolioImage, type PortfolioProject } from "@/lib/site";
-
-type GalleryImage = PortfolioImage & {
-  projectTitle: string;
-  category: string;
-  location: string;
-  shape: "portrait" | "landscape" | "square";
-};
-
-function flattenProjects(projects: PortfolioProject[]): GalleryImage[] {
-  return projects.flatMap((project, projectIndex) =>
-    project.images.map((image, imageIndex) => ({
-      ...image,
-      projectTitle: project.title,
-      category: project.category,
-      location: project.location,
-      shape:
-        imageIndex === 1 && projectIndex % 2 === 0
-          ? "landscape"
-          : imageIndex === 2 && projectIndex % 2 === 1
-            ? "square"
-            : "portrait",
-    })),
-  );
-}
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ImmersiveImageViewer } from "@/components/immersive-image-viewer";
+import { categories, type PortfolioProject } from "@/lib/site";
 
 export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
-  const images = flattenProjects(projects);
   const [selectedCategory, setSelectedCategory] = useState<string>("All work");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const touchStartX = useRef<number | null>(null);
-  const visibleImages = images.filter(
-    (image) => selectedCategory === "All work" || image.category === selectedCategory,
+  const visibleProjects = useMemo(
+    () => projects.filter(
+      (project) => selectedCategory === "All work" || project.category === selectedCategory,
+    ),
+    [projects, selectedCategory],
   );
-  const activeImage = activeIndex === null ? null : visibleImages[activeIndex];
+  const projectOffsets = visibleProjects.map((_, index) =>
+    visibleProjects
+      .slice(0, index)
+      .reduce((count, project) => count + project.images.length, 0),
+  );
+  const visibleImages = useMemo(
+    () =>
+      visibleProjects.flatMap((project) =>
+        project.images.map((image) => ({
+          ...image,
+          projectTitle: project.title,
+          location: project.location,
+        })),
+      ),
+    [visibleProjects],
+  );
 
-  const closeLightbox = useCallback(() => setActiveIndex(null), [setActiveIndex]);
-
-  useEffect(() => {
-    if (activeIndex === null) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeLightbox();
-      if (event.key === "ArrowRight") {
-        setActiveIndex((index) =>
-          index === null ? null : (index + 1) % visibleImages.length,
-        );
-      }
-      if (event.key === "ArrowLeft") {
-        setActiveIndex((index) =>
-          index === null ? null : (index - 1 + visibleImages.length) % visibleImages.length,
-        );
-      }
-      if (event.key === "Tab") {
-        const focusable = dialogRef.current?.querySelectorAll<HTMLButtonElement>(
-          "button:not([disabled])",
-        );
-        if (!focusable?.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      previousFocus?.focus();
-    };
-  }, [activeIndex, closeLightbox, visibleImages.length]);
+  const photoCount = visibleImages.length;
 
   return (
     <>
@@ -102,103 +52,88 @@ export function GalleryGrid({ projects }: { projects: PortfolioProject[] }) {
             {category}
           </button>
         ))}
-        <span className="filter-count">{visibleImages.length} photographs</span>
+        <span className="filter-count">{photoCount} photographs</span>
       </div>
 
-      <div className="gallery-grid">
-        {visibleImages.map((image, index) => (
-          <button
-            aria-label={`View ${image.alt}`}
-            className={`gallery-tile ${image.shape}`}
-            key={`${image.projectTitle}-${image.src}`}
-            onClick={() => setActiveIndex(index)}
-            type="button"
-          >
-            <Image
-              alt={image.alt}
-              fill
-              priority={index === 0}
-              sizes="(max-width: 680px) 100vw, (max-width: 1000px) 50vw, 33vw"
-              src={image.src}
-            />
-            <span className="tile-caption">
-              <span>{image.projectTitle}</span>
-              <span>{image.location}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {activeImage ? (
-        <div
-          aria-label="Photograph viewer"
-          aria-modal="true"
-          className="lightbox"
-          ref={dialogRef}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeLightbox();
-          }}
-          role="dialog"
-        >
-          <button
-            aria-label="Close photograph viewer"
-            className="lightbox-close"
-            onClick={closeLightbox}
-            ref={closeRef}
-            type="button"
-          >
-            <X size={22} />
-          </button>
-          <button
-            aria-label="Previous photograph"
-            className="lightbox-arrow previous"
-            onClick={() =>
-              setActiveIndex((index) =>
-                index === null ? null : (index - 1 + visibleImages.length) % visibleImages.length,
-              )
-            }
-            type="button"
-          >
-            <ArrowLeft />
-          </button>
-          <div
-            className="lightbox-photo"
-            onTouchStart={(event) => {
-              touchStartX.current = event.changedTouches[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(event) => {
-              const startX = touchStartX.current;
-              const endX = event.changedTouches[0]?.clientX;
-              touchStartX.current = null;
-              if (startX === null || endX === undefined || Math.abs(endX - startX) < 55) return;
-              setActiveIndex((index) => {
-                if (index === null) return null;
-                return endX < startX
-                  ? (index + 1) % visibleImages.length
-                  : (index - 1 + visibleImages.length) % visibleImages.length;
-              });
-            }}
-          >
-            <Image alt={activeImage.alt} fill priority sizes="90vw" src={activeImage.src} />
-          </div>
-          <div className="lightbox-caption">
-            <span>{activeImage.projectTitle} · {activeImage.location}</span>
-            <span>{(activeIndex ?? 0) + 1} / {visibleImages.length}</span>
-          </div>
-          <button
-            aria-label="Next photograph"
-            className="lightbox-arrow next"
-            onClick={() =>
-              setActiveIndex((index) =>
-                index === null ? null : (index + 1) % visibleImages.length,
-              )
-            }
-            type="button"
-          >
-            <ArrowRight />
-          </button>
+      {visibleProjects.length > 0 ? (
+        <div className="editorial-project-list">
+          {visibleProjects.map((project, projectIndex) => {
+            const firstIndex = projectOffsets[projectIndex] ?? 0;
+            return (
+              <section className="editorial-project" key={project.id}>
+                <header className="editorial-project-heading">
+                  <div>
+                    <p className="eyebrow">{project.category} · {project.location}</p>
+                    <h2>{project.title}</h2>
+                  </div>
+                  <Link className="text-link" href={`/portfolio/${project.slug}`}>
+                    View story <ArrowUpRight aria-hidden="true" size={15} />
+                  </Link>
+                </header>
+                <div className={`editorial-grid layout-${project.layoutVariant}`}>
+                  {project.images.map((image, index) => (
+                    <button
+                      aria-label={`View ${image.alt} from ${project.title}`}
+                      className={`editorial-image editorial-image-${index + 1}`}
+                      key={`${project.id}-${image.src}`}
+                      onClick={() => setActiveIndex(firstIndex + index)}
+                      type="button"
+                    >
+                      <Image
+                        alt={image.alt}
+                        fill
+                        priority={firstIndex + index < 2}
+                        sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 40vw"
+                        src={image.src}
+                      />
+                      <span className="editorial-image-caption">
+                        <span>{project.title}</span>
+                        <span>{image.caption ?? project.location}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
-      ) : null}
+      ) : (
+        <div aria-live="polite" className="gallery-empty-state">
+          <p className="eyebrow">
+            {selectedCategory === "All work" ? "A note from the studio" : selectedCategory}
+          </p>
+          <h2>
+            {selectedCategory === "All work"
+              ? "The gallery is taking shape."
+              : "This collection is growing."}
+          </h2>
+          <p>
+            {selectedCategory === "All work"
+              ? "New photographs are being gathered here. Let's start planning the one you want to tell."
+              : "There aren't any photographs in this collection just yet. Explore all work or start a conversation."}
+          </p>
+          {selectedCategory === "All work" ? (
+            <Link className="text-link" href="/contact">
+              Start a conversation <ArrowUpRight aria-hidden="true" size={16} />
+            </Link>
+          ) : (
+            <button
+              className="text-link"
+              onClick={() => setSelectedCategory("All work")}
+              type="button"
+            >
+              View all work <ArrowUpRight aria-hidden="true" size={16} />
+            </button>
+          )}
+        </div>
+      )}
+
+      <ImmersiveImageViewer
+        activeIndex={activeIndex}
+        images={visibleImages}
+        onClose={() => setActiveIndex(null)}
+        onIndexChange={setActiveIndex}
+      />
     </>
   );
 }

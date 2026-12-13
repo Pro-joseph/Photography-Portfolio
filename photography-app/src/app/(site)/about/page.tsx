@@ -2,13 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Meet the photographer behind Aurelle Studio and learn how the studio works.",
+  description: "Meet the photographer behind the studio and learn how it works.",
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const appearance = await getSiteAppearance();
+
   return (
     <main className="page-main" id="main-content">
       <section className="page-intro">
@@ -25,7 +28,7 @@ export default function AboutPage() {
             alt="A relaxed portrait in a sunlit room"
             fill
             sizes="(max-width: 760px) 100vw, 45vw"
-            src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1400&q=85"
+            src={appearance.images.aboutPortrait}
           />
           <span>Usually behind the camera</span>
         </div>

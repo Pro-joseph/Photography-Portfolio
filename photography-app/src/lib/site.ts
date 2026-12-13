@@ -20,17 +20,30 @@ export const categories = [
 
 export type PortfolioCategory = (typeof categories)[number];
 
+export const galleryLayouts = [
+  { value: "editorial-masonry", label: "Editorial masonry" },
+  { value: "asymmetric-grid", label: "Asymmetric grid" },
+  { value: "full-width-feature", label: "Full-width feature" },
+  { value: "two-column", label: "Two-column photography" },
+  { value: "portrait-focused", label: "Portrait-focused" },
+] as const;
+
 export type PortfolioImage = {
   src: string;
   alt: string;
   caption?: string;
 };
 
+export type GalleryLayout = (typeof galleryLayouts)[number]["value"];
+
 export type PortfolioProject = {
   id: string;
   slug: string;
   title: string;
   category: Exclude<PortfolioCategory, "All work">;
+  layoutVariant: GalleryLayout;
+  featured: boolean;
+  featuredPosition: number;
   location: string;
   date: string;
   description: string;
@@ -44,6 +57,9 @@ export const sampleProjects: PortfolioProject[] = [
     slug: "sunday-light",
     title: "Sunday light",
     category: "Portrait",
+    layoutVariant: "portrait-focused",
+    featured: true,
+    featuredPosition: 0,
     location: "Provence, France",
     date: "June 2025",
     description:
@@ -70,6 +86,9 @@ export const sampleProjects: PortfolioProject[] = [
     slug: "form-and-feeling",
     title: "Form & feeling",
     category: "Fashion",
+    layoutVariant: "asymmetric-grid",
+    featured: true,
+    featuredPosition: 1,
     location: "Paris, France",
     date: "March 2025",
     description:
@@ -96,6 +115,9 @@ export const sampleProjects: PortfolioProject[] = [
     slug: "the-way-home",
     title: "The way home",
     category: "Travel & landscape",
+    layoutVariant: "full-width-feature",
+    featured: true,
+    featuredPosition: 2,
     location: "Amalfi Coast, Italy",
     date: "September 2024",
     description:
@@ -122,6 +144,9 @@ export const sampleProjects: PortfolioProject[] = [
     slug: "a-day-to-remember",
     title: "A day to remember",
     category: "Wedding",
+    layoutVariant: "editorial-masonry",
+    featured: false,
+    featuredPosition: 0,
     location: "Tuscany, Italy",
     date: "August 2024",
     description:

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "@/app/admin/actions";
 
-export function LoginForm({ configured }: { configured: boolean }) {
+export function LoginForm({ configured, siteName }: { configured: boolean; siteName: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, { error: null });
   return (
     <main className="admin-login">
       <section className="admin-login-card">
-        <Link className="wordmark" href="/" aria-label="Aurelle Studio home">
-          <span className="wordmark-name">Aurelle</span>
+        <Link className="wordmark" href="/" aria-label={`${siteName} home`}>
+          <span className="wordmark-name">{siteName}</span>
           <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
         </Link>
         <p className="eyebrow" style={{ marginTop: 40 }}>A little room behind the scenes</p>

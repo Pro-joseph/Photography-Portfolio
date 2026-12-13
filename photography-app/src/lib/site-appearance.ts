@@ -1,0 +1,137 @@
+import { cache } from "react";
+import {
+  DEFAULT_SITE_APPEARANCE,
+  siteAppearanceImageSlots,
+  type SiteAppearance,
+  type SiteAppearanceImageColumn,
+} from "@/lib/site-appearance-config";
+import {
+  createClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/public";
+import { createPortfolioImageUrlMap } from "@/lib/portfolio-image-urls";
+import { site } from "@/lib/site";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+type SiteAppearanceRow = Record<SiteAppearanceImageColumn, string | null> & {
+  page_color: string;
+  surface_color: string;
+  text_color: string;
+  accent_color: string;
+};
+
+async function loadSiteName(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from("site_appearance")
+    .select("site_name")
+    .eq("id", true)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "PGRST204" || error.code === "42703") {
+      console.warn("The site name setting is unavailable; apply migration 005_site_name.sql.");
+      return { siteName: site.name, siteNameDatabaseReady: false };
+    }
+    if (error.code === "PGRST205" || error.code === "42P01") {
+      console.warn("Site appearance settings are unavailable; apply migration 003_site_appearance.sql.");
+      return { siteName: site.name, siteNameDatabaseReady: false };
+    }
+    console.error("Could not load the site name.", error);
+    throw new Error("The site name is temporarily unavailable.");
+  }
+
+  if (!data || typeof data.site_name !== "string" || !data.site_name.trim()) {
+    console.error("The site name setting is missing or invalid.");
+    throw new Error("The site name is not configured.");
+  }
+
+  return { siteName: data.site_name, siteNameDatabaseReady: true };
+}
+
+export const getSiteName = cache(async () => {
+  if (!isSupabaseConfigured()) return site.name;
+  return (await loadSiteName(createClient())).siteName;
+});
+
+export const getSiteAppearanceState = cache(async () => {
+  if (!isSupabaseConfigured()) {
+    return {
+      appearance: DEFAULT_SITE_APPEARANCE,
+      customImageIds: [],
+      databaseReady: false,
+      siteName: site.name,
+      siteNameDatabaseReady: false,
+    };
+  }
+
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("site_appearance")
+    .select("hero_image_path, home_services_image_path, about_portrait_path, services_portrait_path, services_weddings_path, services_brands_path, services_gatherings_path, services_objects_path, services_travel_path, journal_summer_path, journal_unexpected_path, journal_own_path, page_color, surface_color, text_color, accent_color")
+    .eq("id", true)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") {
+      console.warn("Site appearance settings are unavailable; apply migration 003_site_appearance.sql.");
+      return {
+        appearance: DEFAULT_SITE_APPEARANCE,
+        customImageIds: [],
+        databaseReady: false,
+        siteName: site.name,
+        siteNameDatabaseReady: false,
+      };
+    }
+    console.error("Could not load site appearance settings.", error);
+    throw new Error("Site appearance settings are temporarily unavailable.");
+  }
+
+  if (!data) {
+    console.error("The default site appearance settings row is missing.");
+    throw new Error("Site appearance settings are not initialized.");
+  }
+
+  const row = data as SiteAppearanceRow;
+  const images: SiteAppearance["images"] = { ...DEFAULT_SITE_APPEARANCE.images };
+  const customImagePaths = siteAppearanceImageSlots.flatMap((slot) => {
+    const path = row[slot.column];
+    return path ? [path] : [];
+  });
+  let signedUrls: Map<string, string>;
+  try {
+    signedUrls = await createPortfolioImageUrlMap(supabase, customImagePaths);
+  } catch (error) {
+    console.error("Could not create public site image URLs.", error);
+    throw new Error("Site appearance images are temporarily unavailable.");
+  }
+  for (const slot of siteAppearanceImageSlots) {
+    const path = row[slot.column];
+    if (path) {
+      const signedUrl = signedUrls.get(path);
+      if (!signedUrl) throw new Error(`Could not create a signed URL for ${slot.id}.`);
+      images[slot.id] = signedUrl;
+    }
+  }
+
+  const siteNameState = await loadSiteName(supabase);
+  return {
+    appearance: {
+      images,
+      colors: {
+        page: row.page_color,
+        surface: row.surface_color,
+        text: row.text_color,
+        accent: row.accent_color,
+      },
+    },
+    customImageIds: siteAppearanceImageSlots
+      .filter((slot) => Boolean(row[slot.column]))
+      .map((slot) => slot.id),
+    databaseReady: true,
+    ...siteNameState,
+  };
+});
+
+export async function getSiteAppearance() {
+  return (await getSiteAppearanceState()).appearance;
+}

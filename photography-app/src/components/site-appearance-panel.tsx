@@ -1,0 +1,398 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
+import {
+  DEFAULT_SITE_APPEARANCE,
+  siteAppearanceImageSlots,
+  type SiteAppearance,
+  type SiteAppearanceColors,
+  type SiteAppearanceImageId,
+} from "@/lib/site-appearance-config";
+import { MAX_ORIGINAL_BYTES } from "@/lib/image-optimization-options";
+
+type Props = {
+  initialAppearance: SiteAppearance;
+  initialCustomImageIds: SiteAppearanceImageId[];
+  initialSiteName: string;
+  databaseReady: boolean;
+  siteNameDatabaseReady: boolean;
+};
+
+type ApiResult = { error?: string; warning?: string; url?: string };
+type Message = { error: boolean; text: string };
+
+const colorFields: { id: keyof SiteAppearanceColors; label: string }[] = [
+  { id: "page", label: "Page background" },
+  { id: "surface", label: "Section surface" },
+  { id: "text", label: "Main text" },
+  { id: "accent", label: "Accent" },
+];
+
+async function readResult(response: Response): Promise<ApiResult> {
+  try {
+    return await response.json() as ApiResult;
+  } catch {
+    return {};
+  }
+}
+
+export function SiteAppearancePanel({
+  initialAppearance,
+  initialCustomImageIds,
+  initialSiteName,
+  databaseReady,
+  siteNameDatabaseReady,
+}: Props) {
+  const router = useRouter();
+  const [siteName, setSiteName] = useState(initialSiteName);
+  const [savedSiteName, setSavedSiteName] = useState(initialSiteName);
+  const [images, setImages] = useState(initialAppearance.images);
+  const [customImageIds, setCustomImageIds] = useState<Set<SiteAppearanceImageId>>(
+    () => new Set(initialCustomImageIds),
+  );
+  const [colors, setColors] = useState(initialAppearance.colors);
+  const [savedColors, setSavedColors] = useState(initialAppearance.colors);
+  const [busyImageId, setBusyImageId] = useState<SiteAppearanceImageId | null>(null);
+  const [savingColors, setSavingColors] = useState(false);
+  const [savingSiteName, setSavingSiteName] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  const colorsChanged = colorFields.some(({ id }) => colors[id] !== savedColors[id]);
+  const siteNameChanged = siteName.trim() !== savedSiteName;
+  const imageActionBusy = busyImageId !== null;
+  const previewStyle = {
+    "--appearance-preview-page": colors.page,
+    "--appearance-preview-surface": colors.surface,
+    "--appearance-preview-text": colors.text,
+    "--appearance-preview-accent": colors.accent,
+  } as CSSProperties;
+
+  async function saveSiteName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextSiteName = siteName.trim();
+    if (nextSiteName.length < 2 || nextSiteName.length > 80) {
+      setMessage({ error: true, text: "The site name must be between 2 and 80 characters." });
+      return;
+    }
+
+    setSavingSiteName(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/site-appearance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteName: nextSiteName }),
+      });
+      const result = await readResult(response);
+      if (!response.ok) {
+        throw new Error(result.error ?? "Could not save the site name.");
+      }
+      setSiteName(nextSiteName);
+      setSavedSiteName(nextSiteName);
+      setMessage({ error: false, text: "Site name saved and applied." });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not save the site name.",
+      });
+    } finally {
+      setSavingSiteName(false);
+    }
+  }
+
+  async function uploadImage(imageId: SiteAppearanceImageId, event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!databaseReady) {
+      setMessage({
+        error: true,
+        text: "Apply supabase/migrations/003_site_appearance.sql in Supabase before saving site images.",
+      });
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_ORIGINAL_BYTES) {
+      setMessage({ error: true, text: "Choose an image no larger than 12 MB." });
+      return;
+    }
+
+    setBusyImageId(imageId);
+    setMessage(null);
+    try {
+      const formData = new FormData();
+      formData.append("imageId", imageId);
+      formData.append("file", file);
+      const response = await fetch("/api/admin/site-appearance", { method: "POST", body: formData });
+      const result = await readResult(response);
+      const imageUrl = result.url;
+      if (!response.ok || !imageUrl) {
+        throw new Error(result.error ?? "Could not upload this site image.");
+      }
+      setImages((current) => ({ ...current, [imageId]: imageUrl }));
+      setCustomImageIds((current) => new Set(current).add(imageId));
+      setMessage({
+        error: Boolean(result.warning),
+        text: result.warning ?? "Site image updated.",
+      });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not upload this site image.",
+      });
+    } finally {
+      setBusyImageId(null);
+    }
+  }
+
+  async function restoreImage(imageId: SiteAppearanceImageId) {
+    setBusyImageId(imageId);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/site-appearance", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageId }),
+      });
+      const result = await readResult(response);
+      if (!response.ok) {
+        throw new Error(result.error ?? "Could not restore the default image.");
+      }
+      setImages((current) => ({ ...current, [imageId]: DEFAULT_SITE_APPEARANCE.images[imageId] }));
+      setCustomImageIds((current) => {
+        const next = new Set(current);
+        next.delete(imageId);
+        return next;
+      });
+      setMessage({
+        error: Boolean(result.warning),
+        text: result.warning ?? "Default image restored.",
+      });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not restore the default image.",
+      });
+    } finally {
+      setBusyImageId(null);
+    }
+  }
+
+  async function saveColors() {
+    setSavingColors(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/site-appearance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ colors }),
+      });
+      const result = await readResult(response);
+      if (!response.ok) {
+        throw new Error(result.error ?? "Could not save the color palette.");
+      }
+      setSavedColors(colors);
+      setMessage({ error: false, text: "Color palette saved." });
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error instanceof Error ? error.message : "Could not save the color palette.",
+      });
+    } finally {
+      setSavingColors(false);
+    }
+  }
+
+  return (
+    <section className="admin-panel site-appearance-panel" aria-labelledby="appearance-heading">
+      <header className="admin-panel-header">
+        <h2 id="appearance-heading">Site appearance</h2>
+        <span>NAME · IMAGES · COLOR PALETTE</span>
+      </header>
+      <div className="admin-panel-content">
+        {!databaseReady ? (
+          <p className="appearance-setup-note">
+            You can preview color choices here, but saving them requires{" "}
+            <code>supabase/migrations/003_site_appearance.sql</code> to be applied in Supabase.
+          </p>
+        ) : null}
+        <section className="appearance-site-name" aria-labelledby="appearance-site-name-heading">
+          <div className="appearance-subheading">
+            <div>
+              <p className="eyebrow">01 · Identity</p>
+              <h3 id="appearance-site-name-heading">Name your studio.</h3>
+            </div>
+            <button
+              className="admin-button"
+              disabled={
+                !siteNameDatabaseReady ||
+                !siteNameChanged ||
+                savingSiteName ||
+                savingColors ||
+                imageActionBusy
+              }
+              form="site-name-form"
+              type="submit"
+            >
+              {savingSiteName ? "Saving…" : "Save name"}
+            </button>
+          </div>
+          {!siteNameDatabaseReady ? (
+            <p className="appearance-setup-note">
+              Apply <code>supabase/migrations/005_site_name.sql</code> in Supabase to edit the site name.
+            </p>
+          ) : null}
+          <form id="site-name-form" onSubmit={saveSiteName}>
+            <label htmlFor="site-name">Site name</label>
+            <input
+              autoComplete="organization"
+              id="site-name"
+              maxLength={80}
+              minLength={2}
+              onChange={(event) => setSiteName(event.target.value)}
+              required
+              value={siteName}
+            />
+            <p>Updates the site branding, browser title, and search preview.</p>
+          </form>
+        </section>
+        <p className="appearance-intro">
+          Shape the public pages with a clear identity, your own photographs, and a considered palette.
+          Uploaded images are optimized to WebP; private originals are not retained.
+        </p>
+
+        <section className="appearance-colors" aria-labelledby="appearance-colors-heading">
+          <div className="appearance-subheading">
+            <div>
+              <p className="eyebrow">02 · The palette</p>
+              <h3 id="appearance-colors-heading">Color, with intention.</h3>
+            </div>
+            <button
+              className="admin-button"
+              disabled={!databaseReady || !colorsChanged || savingColors || imageActionBusy}
+              onClick={() => void saveColors()}
+              type="button"
+            >
+              {savingColors ? "Saving…" : "Save & apply"}
+            </button>
+          </div>
+          <div className="appearance-color-grid">
+            {colorFields.map(({ id, label }) => (
+              <div className="appearance-color" key={id}>
+                <label htmlFor={`appearance-color-${id}`}>{label}</label>
+                <span className="appearance-color-control">
+                  <input
+                    aria-label={`Choose ${label.toLowerCase()} color`}
+                    className="appearance-color-input"
+                    id={`appearance-color-${id}`}
+                    onChange={(event) =>
+                      setColors((current) => ({ ...current, [id]: event.target.value }))
+                    }
+                    disabled={savingColors || imageActionBusy}
+                    type="color"
+                    value={colors[id]}
+                  />
+                  <code>{colors[id].toUpperCase()}</code>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div
+            aria-label="Live preview of the selected site colors"
+            className="appearance-live-preview"
+            style={previewStyle}
+          >
+            <div className="appearance-preview-bar">
+              <span>{siteName.trim() || initialSiteName}</span>
+              <small>STUDIO · PHOTOGRAPHY</small>
+              <span className="appearance-preview-links">PORTFOLIO&nbsp;&nbsp; ABOUT&nbsp;&nbsp; CONTACT</span>
+            </div>
+            <div className="appearance-preview-copy">
+              <p>PALETTE PREVIEW</p>
+              <h4>Stories, held<br /><em>in good light.</em></h4>
+              <span>A considered palette for the public site.</span>
+              <button type="button">Begin your story ↗</button>
+            </div>
+            <div className="appearance-preview-surface">Section surface</div>
+          </div>
+        </section>
+
+        <section className="appearance-images" aria-labelledby="appearance-images-heading">
+          <div className="appearance-subheading">
+            <div>
+              <p className="eyebrow">03 · The photographs</p>
+              <h3 id="appearance-images-heading">A picture in every place.</h3>
+            </div>
+            <span>JPEG · PNG · WEBP · AVIF · 12 MB MAX</span>
+          </div>
+          {Array.from(new Set(siteAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
+            <div className="appearance-image-group" key={group}>
+              <p className="eyebrow">{group}</p>
+              <div className="appearance-image-grid">
+                {siteAppearanceImageSlots
+                  .filter((slot) => slot.group === group)
+                  .map((slot) => {
+                    const isBusy = busyImageId === slot.id;
+                    return (
+                      <article className="appearance-image-card" key={slot.id}>
+                        <div className="appearance-image-preview">
+                          <Image
+                            alt={`Preview of ${slot.label}`}
+                            className="appearance-preview-image"
+                            fill
+                            sizes="(max-width: 700px) 100vw, 260px"
+                            src={images[slot.id]}
+                            unoptimized
+                          />
+                          {isBusy ? <span className="appearance-image-loading">Saving image…</span> : null}
+                        </div>
+                        <div className="appearance-image-info">
+                          <h4>{slot.label}</h4>
+                          <span>{customImageIds.has(slot.id) ? "CUSTOM IMAGE" : "SAMPLE IMAGE"}</span>
+                          <div className="appearance-image-actions">
+                            <input
+                              accept="image/jpeg,image/png,image/webp,image/avif"
+                              aria-label={`Choose a replacement for ${slot.label}`}
+                              className="appearance-file-input"
+                              disabled={imageActionBusy || savingColors}
+                              id={`appearance-file-${slot.id}`}
+                              onChange={(event) => void uploadImage(slot.id, event)}
+                              type="file"
+                            />
+                            {customImageIds.has(slot.id) ? (
+                              <button
+                                className="text-button"
+                                disabled={imageActionBusy || savingColors}
+                                onClick={() => void restoreImage(slot.id)}
+                                type="button"
+                              >
+                                Restore sample
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+        </section>
+        {message ? (
+          <p
+            className={`admin-message${message.error ? " is-error" : ""}`}
+            role={message.error ? "alert" : "status"}
+          >
+            {message.text}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}

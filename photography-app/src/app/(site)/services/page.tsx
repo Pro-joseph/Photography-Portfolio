@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
   title: "Sessions & services",
@@ -13,41 +14,43 @@ const services = [
     number: "01",
     title: "Portraits",
     detail: "For the people becoming more themselves.",
-    image: "photo-1524504388940-b1c1722653e1",
+    image: "servicePortraits",
   },
   {
     number: "02",
     title: "Weddings",
     detail: "A true-to-you record of the whole lovely day.",
-    image: "photo-1519741497674-611481863552",
+    image: "serviceWeddings",
   },
   {
     number: "03",
     title: "Stories for brands",
     detail: "Images with a point of view and a pulse.",
-    image: "photo-1539109136881-3be0616acf4b",
+    image: "serviceBrands",
   },
   {
     number: "04",
     title: "Gatherings",
     detail: "The little moments that make a day yours.",
-    image: "photo-1511285560929-80b456fea0bc",
+    image: "serviceGatherings",
   },
   {
     number: "05",
     title: "Objects & places",
     detail: "Considered images for things made with care.",
-    image: "photo-1500530855697-b586d89ba3ee",
+    image: "serviceObjects",
   },
   {
     number: "06",
     title: "Life on the move",
     detail: "Travel and lifestyle stories, near or far.",
-    image: "photo-1473116763249-2faaef81ccda",
+    image: "serviceTravel",
   },
-];
+] as const;
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const appearance = await getSiteAppearance();
+
   return (
     <main className="page-main services-page" id="main-content">
       <section className="page-intro">
@@ -67,7 +70,7 @@ export default function ServicesPage() {
                 alt=""
                 fill
                 sizes="(max-width: 700px) 35vw, 24vw"
-                src={`https://images.unsplash.com/${service.image}?auto=format&fit=crop&w=900&q=82`}
+                src={appearance.images[service.image]}
               />
             </div>
             <div className="service-row-title">

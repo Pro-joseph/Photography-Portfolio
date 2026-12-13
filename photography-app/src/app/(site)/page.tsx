@@ -4,47 +4,46 @@ import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { ProjectCard } from "@/components/project-card";
 import { SectionTitle } from "@/components/section-title";
 import { getHomepageProjects } from "@/lib/projects";
+import { getSiteAppearance, getSiteName } from "@/lib/site-appearance";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const heroImage =
-  "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=2200&q=88";
-
 export default async function HomePage() {
-  const projects = await getHomepageProjects();
+  const [projects, appearance, siteName] = await Promise.all([
+    getHomepageProjects(),
+    getSiteAppearance(),
+    getSiteName(),
+  ]);
 
   return (
-    <main id="main-content">
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow hero-label"><span className="status-dot" /> {site.descriptor}</p>
-          <h1>For the feeling<br />you <em>can&apos;t</em> forget.</h1>
-          <p className="hero-intro">
-            Artful photographs for the people, places and little in-between moments that make a life.
+    <main className="home-page" id="main-content">
+      <section className="home-hero" aria-labelledby="home-title">
+        <Image
+          alt="Mountain peaks fading into the morning mist"
+          className="home-hero-image"
+          fill
+          priority
+          sizes="100vw"
+          src={appearance.images.homeHero}
+        />
+        <div className="home-hero-shade" aria-hidden="true" />
+        <div className="home-hero-copy">
+          <p className="eyebrow"><span className="status-dot" /> {site.descriptor}</p>
+          <h1 id="home-title">Where the light<br /><em>finds us.</em></h1>
+          <p className="home-hero-intro">
+            Artful photographs for the people, places and in-between moments worth keeping.
           </p>
-          <Link className="text-link hero-link" href="/portfolio">
-            Explore the work <ArrowUpRight aria-hidden="true" size={16} />
+          <Link className="home-hero-link" href="#selected-work">
+            Explore the stories <ArrowUpRight aria-hidden="true" size={16} />
           </Link>
-          <div className="hero-index"><span>01</span><span className="index-line" /><span>04</span></div>
         </div>
-        <div className="hero-visual">
-          <Image
-            alt="A quiet fashion portrait in warm afternoon light"
-            className="hero-image"
-            fill
-            priority
-            sizes="(max-width: 760px) 100vw, 55vw"
-            src={heroImage}
-          />
-          <div className="hero-image-note">
-            <span>01 / 04</span>
-            <span>Frames from a softer place</span>
-          </div>
-          <div className="hero-vertical-note">INDEPENDENT PHOTOGRAPHY</div>
+        <div className="home-hero-caption">
+          <span>{siteName}</span>
+          <span>Photographs made with feeling</span>
         </div>
-        <a className="scroll-cue" href="#selected-work" aria-label="Scroll to selected work">
-          <ArrowDown aria-hidden="true" size={14} /> SCROLL TO EXPLORE
+        <a className="home-scroll-cue" href="#selected-work" aria-label="Scroll to selected work">
+          <span>Scroll to discover</span><ArrowDown aria-hidden="true" size={15} />
         </a>
       </section>
 
@@ -75,9 +74,33 @@ export default async function HomePage() {
             title="Selected work"
             detail="A collection of people, places and moments, each with a little of its own magic."
           />
-          <div className="featured-grid">
-            {projects.map((project) => <ProjectCard key={project.id} project={project} />)}
-          </div>
+          {projects.length > 0 ? (
+            <div className="featured-editorial-grid">
+              {projects.map((project, index) => (
+                <ProjectCard
+                  className={`featured-story featured-story-${index + 1}`}
+                  key={project.id}
+                  project={project}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="work-empty-state">
+              <div>
+                <p className="eyebrow">A note from the studio</p>
+                <h3>The next story could be yours.</h3>
+              </div>
+              <div className="work-empty-aside">
+                <p>
+                  New photographs are being gathered here. Let&apos;s start planning the one you
+                  want to tell.
+                </p>
+                <Link className="text-link" href="/contact">
+                  Start a conversation <ArrowUpRight aria-hidden="true" size={16} />
+                </Link>
+              </div>
+            </div>
+          )}
           <Link className="outline-link" href="/portfolio">
             View the full portfolio <ArrowUpRight aria-hidden="true" size={16} />
           </Link>
@@ -98,7 +121,7 @@ export default async function HomePage() {
             alt="Soft sunlight falling across a portrait"
             fill
             sizes="(max-width: 760px) 100vw, 50vw"
-            src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1400&q=85"
+            src={appearance.images.homeServices}
           />
         </div>
         <div className="services-copy">

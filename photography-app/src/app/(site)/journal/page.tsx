@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
+import { getSiteAppearance } from "@/lib/site-appearance";
 
 export const metadata: Metadata = {
   title: "Journal",
@@ -13,23 +14,25 @@ const stories = [
     date: "02.06.25",
     category: "On the road",
     title: "A slower kind of summer in Provence",
-    image: "photo-1533104816931-20fa691ff6ca",
+    image: "journalSummer",
   },
   {
     date: "18.04.25",
     category: "Behind the frame",
     title: "What happens when we leave room for the unexpected",
-    image: "photo-1517841905240-472988babdf9",
+    image: "journalUnexpected",
   },
   {
     date: "09.02.25",
     category: "A few thoughts",
     title: "Making photographs that feel like your own",
-    image: "photo-1500530855697-b586d89ba3ee",
+    image: "journalOwn",
   },
-];
+] as const;
 
-export default function JournalPage() {
+export default async function JournalPage() {
+  const appearance = await getSiteAppearance();
+
   return (
     <main className="page-main journal-page" id="main-content">
       <section className="page-intro">
@@ -48,7 +51,7 @@ export default function JournalPage() {
                 alt=""
                 fill
                 sizes={index === 0 ? "(max-width: 760px) 100vw, 60vw" : "(max-width: 760px) 100vw, 30vw"}
-                src={`https://images.unsplash.com/${story.image}?auto=format&fit=crop&w=1300&q=85`}
+                src={appearance.images[story.image]}
               />
             </div>
             <div className="journal-card-copy">

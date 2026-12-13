@@ -3,7 +3,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How Aurelle Studio handles enquiry and gallery information.",
+  description: "How the studio handles enquiry and gallery information.",
 };
 
 export default function PrivacyPage() {

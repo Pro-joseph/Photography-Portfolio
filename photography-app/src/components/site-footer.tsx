@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { site } from "@/lib/site";
 
-export function SiteFooter() {
+export function SiteFooter({ siteName }: { siteName: string }) {
   return (
     <footer className="site-footer">
       <div className="footer-top">
@@ -18,8 +18,8 @@ export function SiteFooter() {
         </a>
       </div>
       <div className="footer-bottom">
-        <Link className="footer-mark" href="/" aria-label={`${site.name} home`}>
-          Aurelle<span>®</span>
+        <Link className="footer-mark" href="/" aria-label={`${siteName} home`}>
+          {siteName}<span>®</span>
         </Link>
         <p>Photographs made with feeling. {new Date().getFullYear()}</p>
         <div className="footer-links">

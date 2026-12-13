@@ -1,12 +1,15 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { ProjectCard } from "@/components/project-card";
+import { ProjectGallery } from "@/components/project-gallery";
 import { getPortfolioProjects, getProjectBySlug } from "@/lib/projects";
 import { notFound } from "next/navigation";
 
-type ProjectPageProps = { params: Promise<{ slug: string }> };
+type ProjectPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview?: string | string[] }>;
+};
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +24,14 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
   };
 }
 
-export default async function ProjectPage({ params }: ProjectPageProps) {
+export default async function ProjectPage({ params, searchParams }: ProjectPageProps) {
   const { slug } = await params;
+  const { preview } = await searchParams;
   const projects = await getPortfolioProjects();
-  const project = projects.find((item) => item.slug === slug);
+  const isPreview = preview === "1";
+  const project = isPreview
+    ? await getProjectBySlug(slug, { preview: true })
+    : projects.find((item) => item.slug === slug);
   if (!project) notFound();
 
   const related = projects.filter((item) => item.slug !== project.slug).slice(0, 2);
@@ -42,20 +49,8 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <p className="project-description">{project.description}</p>
         <p className="project-date">{project.date}</p>
       </header>
-      <div className="project-story">
-        {project.images.map((image, index) => (
-          <figure className={`story-image story-image-${index % 3}`} key={image.src}>
-            <Image
-              alt={image.alt}
-              fill
-              priority={index === 0}
-              sizes="(max-width: 760px) 100vw, 80vw"
-              src={image.src}
-            />
-            {image.caption ? <figcaption>{image.caption}</figcaption> : null}
-          </figure>
-        ))}
-      </div>
+      {isPreview ? <p className="preview-notice">Admin preview · this gallery is not public</p> : null}
+      <ProjectGallery project={project} />
       <section className="related-work">
         <div className="related-heading">
           <div>

@@ -2,9 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import type { PortfolioProject } from "@/lib/site";
 
-export function ProjectCard({ project }: { project: PortfolioProject }) {
+export function ProjectCard({
+  project,
+  className = "",
+}: {
+  project: PortfolioProject;
+  className?: string;
+}) {
   return (
-    <Link className="project-card" href={`/portfolio/${project.slug}`}>
+    <Link className={`project-card ${className}`.trim()} href={`/portfolio/${project.slug}`}>
       <div className="project-image-wrap">
         <Image
           alt={project.images[0]?.alt ?? project.title}
