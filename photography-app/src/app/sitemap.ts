@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { getPortfolioProjects } from "@/lib/projects";
-import { getJournalStorySlug } from "@/lib/site-content";
 import { getSiteContent } from "@/lib/site-content-data";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com";
@@ -32,13 +31,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    ...(content.visibility.pages.journal && content.visibility.sections.journal.stories
-      ? content.pages.journal.stories.map((story, index) => ({
-          url: `${siteUrl}/journal/${getJournalStorySlug(content.pages.journal.stories, index)}`,
-          lastModified: new Date(),
-          changeFrequency: "monthly" as const,
-          priority: 0.5,
-        }))
-      : []),
   ];
 }

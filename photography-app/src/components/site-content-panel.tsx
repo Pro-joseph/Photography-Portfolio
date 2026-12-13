@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -8,9 +9,16 @@ import {
   type SiteContent,
 } from "@/lib/site-content";
 import { siteAppearanceImageSlots } from "@/lib/site-appearance-config";
+import {
+  MAX_SITE_IMAGE_BYTES,
+  MAX_SITE_UPLOAD_BYTES,
+  WEBP_QUALITY,
+} from "@/lib/image-optimization-options";
+import { optimizeImage } from "@/lib/optimize-image";
 
 type Props = {
   initialContent: SiteContent;
+  initialImageUrls: Record<string, string>;
   contentDatabaseReady: boolean;
 };
 
@@ -21,6 +29,101 @@ type ContentSection = {
 };
 
 type ContentMessage = { error: boolean; text: string };
+
+function JournalStoryImageField({
+  path,
+  value,
+  previewUrl,
+  disabled,
+  onChange,
+  onImageUploaded,
+}: {
+  path: string[];
+  value: string;
+  previewUrl?: string;
+  disabled: boolean;
+  onChange: (path: string[], nextValue: unknown) => void;
+  onImageUploaded: (path: string, url: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function uploadImage(file: File) {
+    if (file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
+      setError("Choose a JPEG, PNG, WebP or AVIF image no larger than 100 MB.");
+      return;
+    }
+
+    setUploading(true);
+    setError("");
+    try {
+      const optimized = await optimizeImage(
+        file,
+        () => {},
+        WEBP_QUALITY,
+        MAX_SITE_UPLOAD_BYTES,
+      );
+      if (optimized.size > MAX_SITE_UPLOAD_BYTES) {
+        throw new Error("This photograph could not be reduced enough to upload.");
+      }
+      const formData = new FormData();
+      formData.append("file", optimized, `${file.name.replace(/\.[^.]+$/, "")}.webp`);
+      const response = await fetch("/api/admin/site-content/images", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json().catch(() => ({})) as {
+        error?: string;
+        path?: string;
+        url?: string;
+      };
+      if (!response.ok || !result.path || !result.url) {
+        throw new Error(result.error ?? "Could not upload this story photograph.");
+      }
+      onChange(path, result.path);
+      onImageUploaded(result.path, result.url);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not upload this story photograph.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="site-content-field site-content-story-image-field">
+      <span>Story photograph</span>
+      {previewUrl ? (
+        <Image
+          alt=""
+          className="site-content-story-image-preview"
+          height={240}
+          src={previewUrl}
+          width={360}
+        />
+      ) : (
+        <p>Upload an individual photograph for this story.</p>
+      )}
+      <label className="site-content-story-image-upload">
+        <span>{uploading ? "Uploading…" : value ? "Replace photograph" : "Choose photograph"}</span>
+        <input
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          disabled={disabled || uploading}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void uploadImage(file);
+          }}
+          type="file"
+        />
+      </label>
+      {error ? <small role="alert">{error}</small> : null}
+    </div>
+  );
+}
 
 const sections: ContentSection[] = [
   { id: "identity", label: "Identity", path: ["identity"] },
@@ -84,17 +187,42 @@ function EditorField({
   path,
   value,
   onChange,
+  imageUrls,
+  onImageUploaded,
+  databaseReady,
 }: {
   fieldKey: string;
   path: string[];
   value: unknown;
   onChange: (path: string[], nextValue: unknown) => void;
+  imageUrls: Record<string, string>;
+  onImageUploaded: (path: string, url: string) => void;
+  databaseReady: boolean;
 }) {
+  if (
+    fieldKey === "imagePath"
+    && typeof value === "string"
+    && path[0] === "pages"
+    && path[1] === "journal"
+    && path[2] === "stories"
+  ) {
+    return (
+      <JournalStoryImageField
+        disabled={!databaseReady}
+        onChange={onChange}
+        onImageUploaded={onImageUploaded}
+        path={path}
+        previewUrl={imageUrls[value]}
+        value={value}
+      />
+    );
+  }
+
   if (fieldKey === "imageId" && typeof value === "string") {
     if (path[0] === "pages" && path[1] === "journal" && path[2] === "stories") {
       return (
         <label className="site-content-field">
-          <span>Story image</span>
+          <span>Principle</span>
           <select
             onChange={(event) => onChange(path, event.target.value)}
             value={value}
@@ -177,7 +305,10 @@ function EditorField({
                 </legend>
                 <EditorField
                   fieldKey={`item ${index + 1}`}
+                  databaseReady={databaseReady}
+                  imageUrls={imageUrls}
                   onChange={onChange}
+                  onImageUploaded={onImageUploaded}
                   path={itemPath}
                   value={item}
                 />
@@ -231,6 +362,7 @@ function EditorField({
                     title: "A new story",
                     slug: "",
                     body: "Write your story here.",
+                    imagePath: "",
                     imageId: "journalSummer",
                     action: { label: "Read the story", href: "/journal" },
                   }
@@ -253,8 +385,11 @@ function EditorField({
           {Object.entries(value).map(([key, child]) => (
             <EditorField
               fieldKey={key}
+              databaseReady={databaseReady}
+              imageUrls={imageUrls}
               key={key}
               onChange={onChange}
+              onImageUploaded={onImageUploaded}
               path={[...path, key]}
               value={child}
             />
@@ -267,10 +402,15 @@ function EditorField({
   return null;
 }
 
-export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props) {
+export function SiteContentPanel({
+  initialContent,
+  initialImageUrls,
+  contentDatabaseReady,
+}: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<unknown>(initialContent);
   const [savedContent, setSavedContent] = useState(initialContent);
+  const [storyImageUrls, setStoryImageUrls] = useState(initialImageUrls);
   const [activeSectionId, setActiveSectionId] = useState(sections[0].id);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<ContentMessage | null>(null);
@@ -305,13 +445,20 @@ export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      const result = await response.json().catch(() => ({})) as { error?: string; saved?: boolean };
+      const result = await response.json().catch(() => ({})) as {
+        error?: string;
+        saved?: boolean;
+        warning?: string;
+      };
       if (!response.ok || !result.saved) {
         throw new Error(result.error ?? "Could not save site content.");
       }
       setDraft(parsed.data);
       setSavedContent(parsed.data);
-      setMessage({ error: false, text: "Site content saved and published." });
+      setMessage({
+        error: Boolean(result.warning),
+        text: result.warning ?? "Site content saved and published.",
+      });
       router.refresh();
     } catch (error) {
       setMessage({
@@ -385,8 +532,14 @@ export function SiteContentPanel({ initialContent, contentDatabaseReady }: Props
               </p>
             ) : null}
             <EditorField
+              databaseReady={contentDatabaseReady}
               fieldKey={activeSection.label}
+              imageUrls={storyImageUrls}
               onChange={updateContent}
+              onImageUploaded={(path, url) => setStoryImageUrls((current) => ({
+                ...current,
+                [path]: url,
+              }))}
               path={activeSection.path}
               value={sectionValue}
             />

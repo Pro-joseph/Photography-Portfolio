@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { scheduleStorageCleanup } from "@/lib/storage-cleanup";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
-import { siteContentSchema } from "@/lib/site-content";
+import { DEFAULT_SITE_CONTENT, siteContentSchema } from "@/lib/site-content";
 
 export async function PUT(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -19,6 +20,33 @@ export async function PUT(request: Request) {
       { error: issue ? `Review ${issue.path.join(".")}: ${issue.message}` : "Review the site content." },
       { status: 400 },
     );
+  }
+
+  const { data: current, error: currentError } = await supabase
+    .from("site_appearance")
+    .select("site_content")
+    .eq("id", true)
+    .maybeSingle();
+  if (currentError) {
+    console.error("Could not load the current site content before saving.", currentError);
+    return NextResponse.json({ error: "Could not verify the current site content." }, { status: 500 });
+  }
+  if (
+    !current
+    || !current.site_content
+    || typeof current.site_content !== "object"
+    || Array.isArray(current.site_content)
+  ) {
+    return NextResponse.json({ error: "Site content is not configured." }, { status: 500 });
+  }
+  let previousContent = DEFAULT_SITE_CONTENT;
+  if (Object.keys(current.site_content).length > 0) {
+    const parsedCurrentContent = siteContentSchema.safeParse(current.site_content);
+    if (!parsedCurrentContent.success) {
+      console.error("The current site content does not match the supported content schema.");
+      return NextResponse.json({ error: "Could not verify the current site content." }, { status: 500 });
+    }
+    previousContent = parsedCurrentContent.data;
   }
 
   const { data, error } = await supabase
@@ -44,5 +72,21 @@ export async function PUT(request: Request) {
   if (!data) {
     return NextResponse.json({ error: "Site appearance settings are not initialized." }, { status: 500 });
   }
-  return NextResponse.json({ saved: true });
+
+  const savedImagePaths = new Set(
+    input.data.pages.journal.stories.map((story) => story.imagePath).filter(Boolean),
+  );
+  const removedImagePaths = Array.from(new Set(
+    previousContent.pages.journal.stories
+      .map((story) => story.imagePath)
+      .filter((path) => path && !savedImagePaths.has(path)),
+  ));
+  const cleanup = await scheduleStorageCleanup(
+    supabase,
+    removedImagePaths.map((path) => ({ bucketId: "portfolio-public", path })),
+  );
+  const warning = cleanup.pending > 0
+    ? `${cleanup.pending} removed journal photograph(s) still need storage cleanup.`
+    : cleanup.error;
+  return NextResponse.json({ saved: true, warning });
 }

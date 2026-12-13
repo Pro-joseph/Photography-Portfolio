@@ -1,8 +1,10 @@
 import { cache } from "react";
 import {
   DEFAULT_SITE_CONTENT,
+  type JournalStory,
   siteContentSchema,
 } from "@/lib/site-content";
+import { createPortfolioImageUrlMap } from "@/lib/portfolio-image-urls";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/public";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,4 +55,16 @@ export const getSiteContentState = cache(async () => {
 
 export async function getSiteContent() {
   return (await getSiteContentState()).content;
+}
+
+export async function getJournalStoryImageUrlMap(stories: readonly JournalStory[]) {
+  const paths = stories.flatMap((story) => story.imagePath ? [story.imagePath] : []);
+  if (paths.length === 0) return new Map<string, string>();
+
+  try {
+    return await createPortfolioImageUrlMap(createClient(), paths);
+  } catch (error) {
+    console.error("Could not create secure URLs for journal story photographs.", error);
+    throw new Error("Journal story photographs are temporarily unavailable.");
+  }
 }

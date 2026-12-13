@@ -6,7 +6,10 @@ import { getAdminGalleries } from "@/lib/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { getSiteAppearanceState, getSiteName } from "@/lib/site-appearance";
-import { getSiteContentState } from "@/lib/site-content-data";
+import {
+  getJournalStoryImageUrlMap,
+  getSiteContentState,
+} from "@/lib/site-content-data";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +45,9 @@ export default async function AdminPage() {
     getSiteAppearanceState(),
     getSiteContentState(),
   ]);
+  const storyImageUrls = Object.fromEntries(
+    await getJournalStoryImageUrlMap(contentState.content.pages.journal.stories),
+  );
 
   return (
     <main className="admin-page admin-page-studio">
@@ -54,6 +60,7 @@ export default async function AdminPage() {
         imageCropSettingsReady={appearanceState.imageCropSettingsReady}
         siteNameDatabaseReady={appearanceState.siteNameDatabaseReady}
         initialContent={contentState.content}
+        initialImageUrls={storyImageUrls}
         contentDatabaseReady={contentState.databaseReady}
       />
     </main>

@@ -1812,6 +1812,17 @@ figure {
   display: block;
 }
 
+.journal-story-tile {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .journal-card-link:focus-visible {
   outline-offset: 7px;
 }
@@ -7357,6 +7368,54 @@ body:has(.project-page) .text-link:hover {
   gap: 7px;
   color: #655f55;
   font-size: 10px;
+}
+
+.site-content-story-image-field {
+  grid-column: 1 / -1;
+}
+
+.site-content-story-image-field > p {
+  margin: 0;
+  color: #8a8378;
+  font-size: 11px;
+}
+
+.site-content-story-image-preview {
+  width: min(100%, 360px);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #e8e1d5;
+}
+
+.site-content-story-image-upload {
+  position: relative;
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  border: 1px solid #d5ccbd;
+  padding: 9px 12px;
+  color: #51493e;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.site-content-field .site-content-story-image-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.site-content-story-image-upload:has(input:focus-visible) {
+  outline: 2px solid #9a8059;
+  outline-offset: 2px;
+}
+
+.site-content-story-image-upload:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .site-content-visibility-toggle {

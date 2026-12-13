@@ -19,6 +19,10 @@ const href = z.string().trim().min(1).max(2048).refine((value) => {
 
 const link = z.object({ label: text, href }).strict();
 const metadata = z.object({ title: text, description: paragraph }).strict();
+const journalStoryImagePath = z.string().trim().max(512).refine(
+  (value) => value === "" || /^site-assets\/journal-stories\/[0-9a-f-]+\.webp$/i.test(value),
+  "Choose a story image uploaded through the studio.",
+).default("");
 
 const defaultVisibility = {
   header: true,
@@ -225,6 +229,7 @@ export const siteContentSchema = z.object({
         title: text,
         slug: z.string().trim().max(120).default(""),
         body: paragraph.default("The story is being gathered here. Please check back soon."),
+        imagePath: journalStoryImagePath,
         imageId: z.enum(["journalSummer", "journalUnexpected", "journalOwn"]),
         action: link,
       }).strict()).min(1).max(30),
@@ -543,6 +548,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           title: "A slower kind of summer in Provence",
           slug: "slower-summer-provence",
           body: "We left before the day became warm, taking the long road through villages still waking up. The markets were setting out peaches and apricots; shutters opened one by one in the pale morning light.\n\nThere was no itinerary to keep and nowhere we needed to be. We stopped when a lane looked inviting, ate lunch in the shade, and let the afternoon stretch as far as it wanted to. These are the days I keep coming back to: unhurried, sun-warmed, and full of small things.",
+          imagePath: "",
           imageId: "journalSummer",
           action: { label: "Read the story", href: "/portfolio" },
         },
@@ -552,6 +558,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           title: "What happens when we leave room for the unexpected",
           slug: "room-for-the-unexpected",
           body: "The photographs I remember most rarely happen on cue. They arrive in the pause after a plan changes: a laugh from the next room, a sudden patch of window light, the walk we take because the first location feels too busy.\n\nLeaving space is part of the work. It lets people settle into themselves and gives a day room to become its own story. The camera can wait. The good things usually find us.",
+          imagePath: "",
           imageId: "journalUnexpected",
           action: { label: "Read the story", href: "/portfolio" },
         },
@@ -561,6 +568,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           title: "Making photographs that feel like your own",
           slug: "photographs-that-feel-like-your-own",
           body: "The photographs that feel most like us are rarely the ones where everything is perfectly arranged. They are the familiar gestures, the crooked smile, the way someone reaches for your hand without thinking.\n\nI want a photograph to feel less like a pose and more like a place you can return to. A record of how it felt to be there, with all the ordinary details that turn out not to be ordinary at all.",
+          imagePath: "",
           imageId: "journalOwn",
           action: { label: "Read the story", href: "/portfolio" },
         },

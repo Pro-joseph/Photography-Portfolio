@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { JournalPrincipleGallery } from "@/components/journal-principle-gallery";
 import { JournalImage } from "@/components/journal-image";
 import { SiteLink } from "@/components/site-link";
 import { getSiteAppearance } from "@/lib/site-appearance";
-import { getJournalStorySlug } from "@/lib/site-content";
-import { getSiteContent } from "@/lib/site-content-data";
+import {
+  getJournalStoryImageUrlMap,
+  getSiteContent,
+} from "@/lib/site-content-data";
 import { siteAppearanceImageSlots } from "@/lib/site-appearance-config";
 import { notFound } from "next/navigation";
 
@@ -29,6 +32,12 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
   const requestedPrinciple = Array.isArray(params.principle) ? params.principle[0] : params.principle;
   const selectedPrinciple = principleSlots.find((slot) => slot.id === requestedPrinciple);
   const storySizes = "(max-width: 700px) 88vw, (max-width: 980px) 42vw, 24vw";
+  const selectedStories = selectedPrinciple
+    ? copy.stories.filter((story) => story.imageId === selectedPrinciple.id)
+    : [];
+  const storyImageUrls = selectedPrinciple && content.visibility.sections.journal.stories
+    ? await getJournalStoryImageUrlMap(selectedStories)
+    : new Map<string, string>();
 
   return (
     <main className="page-main journal-page" id="main-content">
@@ -53,32 +62,19 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
               <h1>{selectedPrinciple.label}</h1>
               {content.visibility.sections.journal.intro ? <p>{copy.intro.body}</p> : null}
             </section>
-            <section aria-label={`Stories about ${selectedPrinciple.label}`} className="journal-grid">
-              {copy.stories.map((story, index) => story.imageId === selectedPrinciple.id ? (
-                <article className="journal-card" key={`${story.slug}-${story.title}-${index}`}>
-                  <SiteLink
-                    aria-label={`${story.action.label}: ${story.title}`}
-                    className="journal-card-link"
-                    href={`/journal/${getJournalStorySlug(copy.stories, index)}`}
-                  >
-                    <JournalImage
-                      aspectRatio={4 / 3}
-                      fit="cover"
-                      sizes={storySizes}
-                      src={appearance.images[story.imageId]}
-                    />
-                    <div className="journal-card-copy">
-                      <p className="eyebrow">{story.category} · {story.date}</p>
-                      <h2>{story.title}</h2>
-                      <span className="text-link">
-                        {story.action.label} <ArrowUpRight aria-hidden="true" size={15} />
-                      </span>
-                    </div>
-                  </SiteLink>
-                </article>
-              ) : null)}
-            </section>
-            {copy.stories.every((story) => story.imageId !== selectedPrinciple.id) ? (
+            <JournalPrincipleGallery
+              principleTitle={selectedPrinciple.label}
+              stories={selectedStories.map((story) => ({
+                title: story.title,
+                category: story.category,
+                date: story.date,
+                src: story.imagePath
+                  ? storyImageUrls.get(story.imagePath) ?? appearance.images[story.imageId]
+                  : appearance.images[story.imageId],
+              }))}
+              viewerContent={content.viewer}
+            />
+            {selectedStories.length === 0 ? (
               <p className="journal-empty">New stories for this principle are on their way.</p>
             ) : null}
           </>
