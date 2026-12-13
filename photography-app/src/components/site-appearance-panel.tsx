@@ -62,6 +62,9 @@ export function SiteAppearancePanel({
   const [siteName, setSiteName] = useState(initialSiteName);
   const [savedSiteName, setSavedSiteName] = useState(initialSiteName);
   const [images, setImages] = useState(initialAppearance.images);
+  const [journalImageRatios, setJournalImageRatios] = useState<
+    Partial<Record<SiteAppearanceImageId, number>>
+  >({});
   const [imageCrops, setImageCrops] = useState(initialAppearance.imageCrops);
   const [savedImageCrops, setSavedImageCrops] = useState(initialAppearance.imageCrops);
   const [customImageIds, setCustomImageIds] = useState<Set<SiteAppearanceImageId>>(
@@ -413,16 +416,40 @@ export function SiteAppearancePanel({
                   .filter((slot) => slot.group === group)
                   .map((slot) => {
                     const isBusy = busyImageId === slot.id;
+                    const isJournalSlot = slot.group === "Journal";
                     return (
-                      <article className="appearance-image-card" key={slot.id}>
-                        <div className="appearance-image-preview">
+                      <article
+                        className={`appearance-image-card${isJournalSlot ? " is-natural" : ""}`}
+                        key={slot.id}
+                      >
+                        <div
+                          className="appearance-image-preview"
+                          style={
+                            isJournalSlot && journalImageRatios[slot.id]
+                              ? { aspectRatio: journalImageRatios[slot.id] }
+                              : undefined
+                          }
+                        >
                           <Image
                             alt={`Preview of ${slot.label}`}
                             className="appearance-preview-image"
                             fill
+                            onLoad={(event) => {
+                              if (!isJournalSlot) return;
+                              const { naturalWidth, naturalHeight } = event.currentTarget;
+                              if (naturalHeight > 0) {
+                                setJournalImageRatios((current) => ({
+                                  ...current,
+                                  [slot.id]: naturalWidth / naturalHeight,
+                                }));
+                              }
+                            }}
                             sizes="(max-width: 700px) 100vw, 260px"
                             src={images[slot.id]}
-                            style={{ objectPosition: cropPositionStyle(imageCrops[slot.id]) }}
+                            style={{
+                              objectFit: isJournalSlot ? "contain" : "cover",
+                              objectPosition: isJournalSlot ? "center" : cropPositionStyle(imageCrops[slot.id]),
+                            }}
                             unoptimized
                           />
                           {isBusy ? <span className="appearance-image-loading">Saving image…</span> : null}
@@ -452,68 +479,74 @@ export function SiteAppearancePanel({
                             ) : null}
                           </div>
                         </div>
-                        <details className="appearance-crop-editor">
-                          <summary>Adjust crop</summary>
-                          <div className="appearance-crop-controls">
-                            <label>
-                              Horizontal <output>{imageCrops[slot.id].x}%</output>
-                              <input
-                                aria-label={`${slot.label} horizontal crop`}
-                                max={100}
-                                min={0}
-                                onChange={(event) =>
-                                  updateImageCrop(slot.id, "x", Number(event.target.value))
+                        {isJournalSlot ? (
+                          <p className="appearance-natural-image-note">
+                            Full photo · original proportions
+                          </p>
+                        ) : (
+                          <details className="appearance-crop-editor">
+                            <summary>Adjust crop</summary>
+                            <div className="appearance-crop-controls">
+                              <label>
+                                Horizontal <output>{imageCrops[slot.id].x}%</output>
+                                <input
+                                  aria-label={`${slot.label} horizontal crop`}
+                                  max={100}
+                                  min={0}
+                                  onChange={(event) =>
+                                    updateImageCrop(slot.id, "x", Number(event.target.value))
+                                  }
+                                  type="range"
+                                  value={imageCrops[slot.id].x}
+                                />
+                              </label>
+                              <label>
+                                Vertical <output>{imageCrops[slot.id].y}%</output>
+                                <input
+                                  aria-label={`${slot.label} vertical crop`}
+                                  max={100}
+                                  min={0}
+                                  onChange={(event) =>
+                                    updateImageCrop(slot.id, "y", Number(event.target.value))
+                                  }
+                                  type="range"
+                                  value={imageCrops[slot.id].y}
+                                />
+                              </label>
+                              <button
+                                className="text-button"
+                                disabled={
+                                  imageActionBusy ||
+                                  (imageCrops[slot.id].x === 50 && imageCrops[slot.id].y === 50)
                                 }
-                                type="range"
-                                value={imageCrops[slot.id].x}
-                              />
-                            </label>
-                            <label>
-                              Vertical <output>{imageCrops[slot.id].y}%</output>
-                              <input
-                                aria-label={`${slot.label} vertical crop`}
-                                max={100}
-                                min={0}
-                                onChange={(event) =>
-                                  updateImageCrop(slot.id, "y", Number(event.target.value))
+                                onClick={() =>
+                                  setImageCrops((current) => ({
+                                    ...current,
+                                    [slot.id]: { x: 50, y: 50 },
+                                  }))
                                 }
-                                type="range"
-                                value={imageCrops[slot.id].y}
-                              />
-                            </label>
-                            <button
-                              className="text-button"
-                              disabled={
-                                imageActionBusy ||
-                                (imageCrops[slot.id].x === 50 && imageCrops[slot.id].y === 50)
-                              }
-                              onClick={() =>
-                                setImageCrops((current) => ({
-                                  ...current,
-                                  [slot.id]: { x: 50, y: 50 },
-                                }))
-                              }
-                              type="button"
-                            >
-                              Center crop
-                            </button>
-                            <button
-                              className="text-button"
-                              disabled={
-                                !imageCropSettingsReady ||
-                                imageActionBusy ||
-                                savingColors ||
-                                savingSiteName ||
-                                (imageCrops[slot.id].x === savedImageCrops[slot.id].x &&
-                                  imageCrops[slot.id].y === savedImageCrops[slot.id].y)
-                              }
-                              onClick={() => void saveImageCrop(slot.id)}
-                              type="button"
-                            >
-                              {savingCropId === slot.id ? "Saving…" : "Save framing"}
-                            </button>
-                          </div>
-                        </details>
+                                type="button"
+                              >
+                                Center crop
+                              </button>
+                              <button
+                                className="text-button"
+                                disabled={
+                                  !imageCropSettingsReady ||
+                                  imageActionBusy ||
+                                  savingColors ||
+                                  savingSiteName ||
+                                  (imageCrops[slot.id].x === savedImageCrops[slot.id].x &&
+                                    imageCrops[slot.id].y === savedImageCrops[slot.id].y)
+                                }
+                                onClick={() => void saveImageCrop(slot.id)}
+                                type="button"
+                              >
+                                {savingCropId === slot.id ? "Saving…" : "Save framing"}
+                              </button>
+                            </div>
+                          </details>
+                        )}
                       </article>
                     );
                   })}

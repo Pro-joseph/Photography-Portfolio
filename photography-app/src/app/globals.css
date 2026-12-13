@@ -1780,7 +1780,7 @@ figure {
 }
 
 .journal-card:hover .journal-image img {
-  transform: scale(1.025);
+  transform: none;
 }
 
 .journal-card-copy {
@@ -6133,6 +6133,10 @@ body:has(.project-page) .text-link:hover {
   transform: scale(1.035);
 }
 
+.appearance-image-card.is-natural:hover .appearance-preview-image {
+  transform: none;
+}
+
 .appearance-image-loading {
   position: absolute;
   z-index: 1;
@@ -6163,6 +6167,15 @@ body:has(.project-page) .text-link:hover {
   color: #8a8378;
   font-size: 8px;
   letter-spacing: 0.1em;
+}
+
+.appearance-natural-image-note {
+  margin: 0;
+  padding: 0 12px 12px;
+  color: #8a8378;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .appearance-image-actions {
