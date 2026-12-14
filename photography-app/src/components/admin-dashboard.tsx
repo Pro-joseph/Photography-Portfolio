@@ -32,7 +32,7 @@ import {
 import { signOut } from "@/app/admin/actions";
 import { SiteBrandImage } from "@/components/site-brand-image";
 import { SITE_BRAND_MARK } from "@/lib/site-brand";
-import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
+import { optimizeImage } from "@/lib/optimize-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import {
   uploadStorageFile,
@@ -88,7 +88,6 @@ type UploadItem = {
   status: QueueStatus;
   progress: number;
   error?: string;
-  previewError?: string;
 };
 
 type Message = { error: boolean; text: string };
@@ -128,6 +127,21 @@ const galleryCategories = [
 
 async function responseJson(response: Response): Promise<ApiResult> {
   return response.json().catch(() => ({})) as Promise<ApiResult>;
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string" && error.trim()) return error;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message
+  ) {
+    return error.message;
+  }
+  return fallback;
 }
 
 async function sendJson(
@@ -467,7 +481,6 @@ export function AdminDashboard({
       progress: 0,
     }));
     updateFiles((current) => [...current, ...added]);
-    void generateQueuePreviews(added);
     setMessage(
       rejected.length
         ? { error: true, text: rejected.slice(0, 3).join(". ") }
@@ -475,39 +488,6 @@ export function AdminDashboard({
           ? { error: true, text: `Queue limit reached. Added ${accepted.length} photograph(s).` }
           : null,
     );
-  }
-
-  async function generateQueuePreviews(items: UploadItem[]) {
-    for (const item of items) {
-      try {
-        const thumbnail = await createPreviewThumbnail(item.file);
-        const previewUrl = URL.createObjectURL(thumbnail);
-        const currentItem = filesRef.current.find((entry) => entry.id === item.id);
-        if (!currentItem) {
-          URL.revokeObjectURL(previewUrl);
-          continue;
-        }
-        URL.revokeObjectURL(currentItem.previewUrl);
-        updateFiles((current) =>
-          current.map((entry) =>
-            entry.id === item.id ? { ...entry, previewUrl, previewError: undefined } : entry,
-          ),
-        );
-      } catch (error) {
-        console.error("Could not generate an upload preview thumbnail.", error);
-        updateFiles((current) =>
-          current.map((entry) =>
-            entry.id === item.id
-              ? { ...entry, previewError: "Preview thumbnail could not be generated." }
-              : entry,
-          ),
-        );
-        setMessage({
-          error: true,
-          text: `Could not create a preview thumbnail for ${item.file.name}. The original preview remains available.`,
-        });
-      }
-    }
   }
 
   function onDropFiles(event: DragEvent<HTMLLabelElement>) {
@@ -663,13 +643,13 @@ export function AdminDashboard({
                 ? {
                     ...item,
                     status: "failed",
-                    error: error instanceof Error ? error.message : "Photograph upload failed.",
+                    error: errorMessage(error, "Photograph upload failed."),
                   }
                 : item,
             ),
           );
           failedNow += 1;
-          if (error instanceof Error && error.message.toLowerCase().includes("cleanup")) {
+          if (errorMessage(error, "").toLowerCase().includes("cleanup")) {
             setCleanupPending(true);
           }
         }
@@ -1066,8 +1046,8 @@ export function AdminDashboard({
         text: result.warning ?? "Photograph replaced. The previous image is retained until cleanup completes.",
       });
     } catch (error) {
-      setMessage({ error: true, text: error instanceof Error ? error.message : "Could not replace photograph." });
-      if (error instanceof Error && error.message.toLowerCase().includes("cleanup")) {
+      setMessage({ error: true, text: errorMessage(error, "Could not replace photograph.") });
+      if (errorMessage(error, "").toLowerCase().includes("cleanup")) {
         setCleanupPending(true);
       }
     } finally {
@@ -1267,7 +1247,6 @@ export function AdminDashboard({
                         <span style={{ width: `${item.progress}%` }} />
                       </div>
                       {item.error ? <p className="studio-field-error">{item.error}</p> : null}
-                      {item.previewError ? <p className="studio-field-error">{item.previewError}</p> : null}
                     </div>
                     <div className="studio-queue-item-controls">
                       {item.status === "queued" ? (

@@ -51,7 +51,7 @@ export async function uploadStorageFile(
       removeFingerprintOnSuccess: true,
       fingerprint: async () => `${endpoint}:${upload.bucket}:${upload.path}:${file.size}:${file.lastModified}`,
       onProgress: (bytesUploaded) => onProgress(bytesUploaded),
-      onError: (error) => reject(error),
+      onError: (error) => reject(new Error(error.message)),
       onSuccess: () => resolve(),
     });
 

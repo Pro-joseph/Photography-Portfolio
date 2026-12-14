@@ -22,13 +22,3 @@ export function optimizeImage(
     useWebWorker: true,
   });
 }
-
-export function createPreviewThumbnail(file: File): Promise<File> {
-  return imageCompression(file, {
-    fileType: "image/webp",
-    initialQuality: 0.72,
-    maxSizeMB: 0.25,
-    maxWidthOrHeight: 420,
-    useWebWorker: true,
-  });
-}
