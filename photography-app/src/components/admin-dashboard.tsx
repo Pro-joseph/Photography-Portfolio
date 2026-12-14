@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { signOut } from "@/app/admin/actions";
+import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import {
@@ -1280,7 +1281,7 @@ export function AdminDashboard({
       <aside className="admin-panel admin-gallery-sidebar">
         <div className="admin-studio-brand">
           <Link className="wordmark" href="/" aria-label={`${siteName} home`}>
-            <span className="wordmark-name">{siteName}</span>
+            <span className="wordmark-name">{SITE_BRAND_MARK}</span>
             <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
           </Link>
           <span className="admin-studio-caption">Protected admin studio</span>

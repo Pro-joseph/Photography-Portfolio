@@ -3,6 +3,7 @@
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { SiteLink } from "@/components/site-link";
+import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import type { SiteContent } from "@/lib/site-content";
 
 export function SiteHeader({
@@ -20,7 +21,7 @@ export function SiteHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const wordmark = (
     <>
-      <span className="wordmark-name">{siteName}</span>
+      <span className="wordmark-name">{SITE_BRAND_MARK}</span>
       <span className="wordmark-note">{content.wordmarkNote}</span>
     </>
   );

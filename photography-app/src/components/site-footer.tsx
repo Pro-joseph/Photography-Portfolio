@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import { SiteLink } from "@/components/site-link";
+import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { filterVisibleSiteLinks, isSiteHrefVisible, type SiteContent } from "@/lib/site-content";
 
 export function SiteFooter({
@@ -37,11 +38,11 @@ export function SiteFooter({
             href={content.identity.homeHref}
             aria-label={content.identity.homeAriaLabel.replace("{name}", siteName)}
           >
-            {siteName}<span>®</span>
+            {SITE_BRAND_MARK}<span>®</span>
           </SiteLink>
         ) : (
           <span className="footer-mark" aria-label={content.identity.homeAriaLabel.replace("{name}", siteName)}>
-            {siteName}<span>®</span>
+            {SITE_BRAND_MARK}<span>®</span>
           </span>
         )}
         <p>{content.identity.footerStatement} {new Date().getFullYear()}</p>

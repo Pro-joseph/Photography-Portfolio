@@ -23,7 +23,7 @@ export default async function AdminPage() {
     return (
       <main className="admin-page">
         <section className="admin-setup">
-          <p className="eyebrow">Aurelle · Studio</p>
+          <p className="eyebrow">SVM · Studio</p>
           <h1>Your studio is almost ready.</h1>
           <p>
             Connect a Supabase project to create galleries, upload photographs, and manage site
