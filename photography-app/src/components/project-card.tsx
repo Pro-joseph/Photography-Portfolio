@@ -6,13 +6,20 @@ import type { PortfolioProject } from "@/lib/site";
 export function ProjectCard({
   project,
   className = "",
+  index,
 }: {
   project: PortfolioProject;
   className?: string;
+  index?: number;
 }) {
   return (
     <Link className={`project-card ${className}`.trim()} href={`/portfolio/${project.slug}`}>
       <div className="project-image-wrap">
+        {index !== undefined ? (
+          <span className="project-index" aria-hidden="true">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+        ) : null}
         <Image
           alt={project.images[0]?.alt ?? project.title}
           className="project-image"

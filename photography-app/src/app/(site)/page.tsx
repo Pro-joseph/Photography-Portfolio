@@ -105,6 +105,7 @@ export default async function HomePage() {
                 <ProjectCard
                   className={`featured-story featured-story-${index + 1}`}
                   key={project.id}
+                  index={index}
                   project={project}
                 />
               ))}
