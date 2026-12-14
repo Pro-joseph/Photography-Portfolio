@@ -1318,7 +1318,6 @@ export function AdminDashboard({
           <dl className="studio-facts-list">
             <div><dt>Public format</dt><dd>WebP</dd></div>
             <div><dt>Max dimensions</dt><dd>{MAX_IMAGE_DIMENSION} × {MAX_IMAGE_DIMENSION} px</dd></div>
-            <div><dt>Admin preview</dt><dd>420 px</dd></div>
             <div><dt>Original bucket</dt><dd>Private</dd></div>
           </dl>
           <div className="studio-range-field">
