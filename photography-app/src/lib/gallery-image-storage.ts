@@ -4,12 +4,8 @@ import {
   MAX_IMAGE_DIMENSION,
   MAX_OPTIMIZED_BYTES,
   MAX_ORIGINAL_BYTES,
-  WEBP_QUALITY,
 } from "@/lib/image-optimization-options";
-import {
-  scheduleStorageCleanup,
-  type StorageCleanupResult,
-} from "@/lib/storage-cleanup";
+import { scheduleStorageCleanup } from "@/lib/storage-cleanup";
 
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
@@ -24,32 +20,10 @@ export class ImageUploadError extends Error {
   }
 }
 
-export type PreparedGalleryImage = {
-  original: Buffer;
-  optimized: Buffer;
-  originalExtension: string;
-  originalContentType: string;
-};
-
 export type StoredGalleryImage = {
   originalPath: string;
   publicPath: string;
 };
-
-function extensionForFormat(format: string | undefined) {
-  switch (format) {
-    case "jpeg":
-      return { extension: "jpg", contentType: "image/jpeg" };
-    case "png":
-      return { extension: "png", contentType: "image/png" };
-    case "webp":
-      return { extension: "webp", contentType: "image/webp" };
-    case "avif":
-      return { extension: "avif", contentType: "image/avif" };
-    default:
-      return null;
-  }
-}
 
 export function galleryImageCleanupItems(paths: StoredGalleryImage) {
   return [
@@ -58,48 +32,105 @@ export function galleryImageCleanupItems(paths: StoredGalleryImage) {
   ];
 }
 
-function uploadFailure(
-  message: string,
-  status: number,
-  cleanup: StorageCleanupResult,
-) {
-  const detail = cleanup.pending > 0
-    ? `${cleanup.pending} file cleanup task${cleanup.pending === 1 ? " is" : "s are"} still pending.`
-    : cleanup.error
-      ? cleanup.error
-      : "";
-  return new ImageUploadError(detail ? `${message} ${detail}` : message, status, cleanup.pending > 0);
+export type GalleryImageUploadMetadata = {
+  originalContentType: string;
+  originalSize: number;
+  optimizedSize: number;
+};
+
+function extensionForContentType(contentType: string) {
+  switch (contentType) {
+    case "image/jpeg":
+      return "jpg";
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+    case "image/avif":
+      return "avif";
+    default:
+      return null;
+  }
 }
 
-export async function prepareGalleryImage(
-  originalFile: File,
-  optimizedFile: File,
-): Promise<PreparedGalleryImage> {
+export function galleryImagePaths(
+  galleryId: string,
+  uploadRequestId: string,
+  originalContentType: string,
+  imageId?: string,
+): StoredGalleryImage {
+  const extension = extensionForContentType(originalContentType);
+  if (!extension) {
+    throw new ImageUploadError("Choose a supported original photograph.", 400);
+  }
+  const operationPath = imageId ? `${imageId}/${uploadRequestId}` : uploadRequestId;
+  return {
+    originalPath: `${galleryId}/${operationPath}.${extension}`,
+    publicPath: `${galleryId}/${operationPath}.webp`,
+  };
+}
+
+export function resumableUploadEndpoint(projectUrl: string) {
+  const url = new URL(projectUrl);
+  if (url.hostname.endsWith(".supabase.co")) {
+    url.hostname = url.hostname.replace(/\.supabase\.co$/, ".storage.supabase.co");
+  }
+  return `${url.origin}/storage/v1/upload/resumable`;
+}
+
+export async function verifyUploadedGalleryImage(
+  supabase: SupabaseClient,
+  paths: StoredGalleryImage,
+  metadata: GalleryImageUploadMetadata,
+) {
   if (
-    !imageTypes.has(originalFile.type) ||
-    originalFile.size === 0 ||
-    originalFile.size > MAX_ORIGINAL_BYTES
+    !imageTypes.has(metadata.originalContentType) ||
+    metadata.originalSize <= 0 ||
+    metadata.originalSize > MAX_ORIGINAL_BYTES ||
+    metadata.optimizedSize <= 0 ||
+    metadata.optimizedSize > MAX_OPTIMIZED_BYTES
   ) {
-    throw new ImageUploadError("Original photographs must be JPEG, PNG, WebP or AVIF and no larger than 100 MB.", 400);
+    throw new ImageUploadError("The uploaded photograph is outside the allowed size or format limits.", 400);
+  }
+
+  const [originalInfo, optimizedInfo] = await Promise.all([
+    supabase.storage.from("portfolio-originals").info(paths.originalPath),
+    supabase.storage.from("portfolio-public").info(paths.publicPath),
+  ]);
+  if (originalInfo.error) {
+    console.error("Could not verify the uploaded original photograph.", originalInfo.error);
+    throw new ImageUploadError("The original photograph has not finished uploading.", 400);
+  }
+  if (optimizedInfo.error) {
+    console.error("Could not verify the optimized photograph.", optimizedInfo.error);
+    throw new ImageUploadError("The optimized photograph has not finished uploading.", 400);
   }
   if (
-    optimizedFile.type !== "image/webp" ||
-    optimizedFile.size === 0 ||
-    optimizedFile.size > MAX_OPTIMIZED_BYTES
+    originalInfo.data.size !== metadata.originalSize ||
+    originalInfo.data.contentType !== metadata.originalContentType
   ) {
-    throw new ImageUploadError("Optimized photographs must be valid WebP files no larger than 10 MB.", 400);
+    throw new ImageUploadError("The uploaded original does not match the selected photograph.", 400);
+  }
+  if (
+    optimizedInfo.data.size !== metadata.optimizedSize ||
+    optimizedInfo.data.contentType !== "image/webp"
+  ) {
+    throw new ImageUploadError("The optimized upload does not match the selected photograph.", 400);
+  }
+
+  const { data: optimizedBlob, error: downloadError } = await supabase.storage
+    .from("portfolio-public")
+    .download(paths.publicPath);
+  if (downloadError || !optimizedBlob) {
+    console.error("Could not read the uploaded optimized photograph.", downloadError);
+    throw new ImageUploadError("Could not verify the optimized photograph.", 500);
   }
 
   try {
-    const original = Buffer.from(await originalFile.arrayBuffer());
-    let optimized = Buffer.from(await optimizedFile.arrayBuffer());
-    const originalMetadata = await sharp(original, { limitInputPixels: 80_000_000 }).metadata();
-    const originalFormat = extensionForFormat(originalMetadata.format);
-    if (!originalFormat || !originalMetadata.width || !originalMetadata.height) {
-      throw new ImageUploadError("The original photograph could not be decoded.", 400);
-    }
-
-    const optimizedMetadata = await sharp(optimized, { limitInputPixels: 80_000_000 }).metadata();
+    const optimizedMetadata = await sharp(
+      Buffer.from(await optimizedBlob.arrayBuffer()),
+      { limitInputPixels: 80_000_000 },
+    ).metadata();
     if (
       optimizedMetadata.format !== "webp" ||
       !optimizedMetadata.width ||
@@ -107,72 +138,22 @@ export async function prepareGalleryImage(
     ) {
       throw new ImageUploadError("The optimized photograph must be a valid WebP image.", 400);
     }
-
     if (
       optimizedMetadata.width > MAX_IMAGE_DIMENSION ||
       optimizedMetadata.height > MAX_IMAGE_DIMENSION
     ) {
-      optimized = await sharp(optimized, { limitInputPixels: 80_000_000 })
-        .resize({
-          width: MAX_IMAGE_DIMENSION,
-          height: MAX_IMAGE_DIMENSION,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: Math.round(WEBP_QUALITY * 100), effort: 5 })
-        .toBuffer();
+      throw new ImageUploadError(
+        `Optimized photographs must be no larger than ${MAX_IMAGE_DIMENSION} pixels in either dimension.`,
+        400,
+      );
     }
-
-    return {
-      original,
-      optimized,
-      originalExtension: originalFormat.extension,
-      originalContentType: originalFormat.contentType,
-    };
   } catch (error) {
     if (error instanceof ImageUploadError) throw error;
-    console.warn("An uploaded photograph could not be processed.", error);
-    throw new ImageUploadError("This photograph could not be read or optimized.", 400);
-  }
-}
-
-export async function storeGalleryImage(
-  supabase: SupabaseClient,
-  galleryId: string,
-  uploadRequestId: string,
-  prepared: PreparedGalleryImage,
-  imageId?: string,
-): Promise<StoredGalleryImage> {
-  const operationPath = imageId ? `${imageId}/${uploadRequestId}` : uploadRequestId;
-  const originalPath = `${galleryId}/${operationPath}.${prepared.originalExtension}`;
-  const publicPath = `${galleryId}/${operationPath}.webp`;
-  const paths = { originalPath, publicPath, publicUrl: "" };
-
-  const originalUpload = await supabase.storage
-    .from("portfolio-originals")
-    .upload(originalPath, prepared.original, {
-      contentType: prepared.originalContentType,
-      upsert: true,
-    });
-  if (originalUpload.error) {
-    console.error("Could not store the private original photograph.", originalUpload.error);
-    const cleanup = await scheduleStorageCleanup(supabase, galleryImageCleanupItems(paths));
-    throw uploadFailure("Could not store the original photograph.", 500, cleanup);
+    console.warn("An uploaded optimized photograph could not be decoded.", error);
+    throw new ImageUploadError("The optimized photograph could not be read.", 400);
   }
 
-  const publicUpload = await supabase.storage
-    .from("portfolio-public")
-    .upload(publicPath, prepared.optimized, {
-      contentType: "image/webp",
-      upsert: true,
-    });
-  if (publicUpload.error) {
-    console.error("Could not store the optimized photograph.", publicUpload.error);
-    const cleanup = await scheduleStorageCleanup(supabase, galleryImageCleanupItems(paths));
-    throw uploadFailure("Could not store the optimized photograph.", 500, cleanup);
-  }
-
-  return { originalPath, publicPath };
+  return paths;
 }
 
 export async function cleanupStoredGalleryImage(

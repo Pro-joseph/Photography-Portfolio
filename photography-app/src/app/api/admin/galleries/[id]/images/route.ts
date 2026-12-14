@@ -5,9 +5,13 @@ import { getAdminSession } from "@/lib/supabase/admin";
 import {
   ImageUploadError,
   cleanupStoredGalleryImage,
-  prepareGalleryImage,
-  storeGalleryImage,
+  galleryImagePaths,
+  verifyUploadedGalleryImage,
 } from "@/lib/gallery-image-storage";
+import {
+  MAX_OPTIMIZED_BYTES,
+  MAX_ORIGINAL_BYTES,
+} from "@/lib/image-optimization-options";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,12 +20,17 @@ const idSchema = z.string().uuid();
 const reorderSchema = z.object({
   imageIds: z.array(z.string().uuid()).min(1).max(500),
 });
+const uploadSchema = z.object({
+  uploadRequestId: z.string().uuid(),
+  originalName: z.string().trim().min(1).max(255),
+  originalContentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"]),
+  originalSize: z.number().int().positive().max(MAX_ORIGINAL_BYTES),
+  optimizedSize: z.number().int().positive().max(MAX_OPTIMIZED_BYTES),
+  altText: z.string().trim().min(3).max(300),
+  caption: z.string().trim().max(300),
+}).strict();
 
 type RouteContext = { params: Promise<{ id: string }> };
-
-function isFile(entry: FormDataEntryValue | null): entry is File {
-  return entry instanceof File;
-}
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   if (!isSupabaseConfigured()) {
@@ -84,27 +93,15 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   if (!gallery) return NextResponse.json({ error: "Gallery not found." }, { status: 404 });
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return NextResponse.json({ error: "Could not read the photograph upload." }, { status: 400 });
-  }
-
-  const original = formData.get("original");
-  const optimizedFile = formData.get("optimized");
-  const uploadRequestId = z.string().uuid().safeParse(formData.get("uploadRequestId"));
-  const altText = z.string().trim().min(3).max(300).safeParse(formData.get("altText"));
-  const caption = z.string().trim().max(300).safeParse(formData.get("caption") ?? "");
-  if (!isFile(original) || !isFile(optimizedFile) || !uploadRequestId.success ||
-      !altText.success || !caption.success) {
+  const input = uploadSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success) {
     return NextResponse.json({ error: "Choose a valid photograph and add descriptive alt text." }, { status: 400 });
   }
 
   const { data: existingImage, error: existingError } = await supabase
     .from("gallery_images")
     .select("id, position, gallery_id")
-    .eq("upload_request_id", uploadRequestId.data)
+    .eq("upload_request_id", input.data.uploadRequestId)
     .maybeSingle();
   if (existingError) {
     console.error("Could not check for a previous upload attempt.", existingError);
@@ -117,15 +114,19 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({
       uploaded: {
         id: existingImage.id,
-        name: original.name,
+        name: input.data.originalName,
         position: existingImage.position,
       },
     });
   }
 
-  let prepared;
+  const stored = galleryImagePaths(
+    galleryId,
+    input.data.uploadRequestId,
+    input.data.originalContentType,
+  );
   try {
-    prepared = await prepareGalleryImage(original, optimizedFile);
+    await verifyUploadedGalleryImage(supabase, stored, input.data);
   } catch (error) {
     if (error instanceof ImageUploadError) {
       return NextResponse.json(
@@ -135,20 +136,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
     console.error("Could not prepare uploaded photograph.", error);
     return NextResponse.json({ error: "Could not prepare this photograph." }, { status: 500 });
-  }
-
-  let stored;
-  try {
-    stored = await storeGalleryImage(supabase, galleryId, uploadRequestId.data, prepared);
-  } catch (error) {
-    if (error instanceof ImageUploadError) {
-      return NextResponse.json(
-        { error: error.message, cleanupPending: error.cleanupPending },
-        { status: error.status },
-      );
-    }
-    console.error("Could not store uploaded photograph.", error);
-    return NextResponse.json({ error: "Could not store this photograph." }, { status: 500 });
   }
 
   const { data: lastImage, error: orderError } = await supabase
@@ -180,10 +167,10 @@ export async function POST(request: Request, { params }: RouteContext) {
       image_url: stored.publicPath,
       original_path: stored.originalPath,
       public_path: stored.publicPath,
-      alt_text: altText.data,
-      caption: caption.data || null,
+      alt_text: input.data.altText,
+      caption: input.data.caption || null,
       position,
-      upload_request_id: uploadRequestId.data,
+      upload_request_id: input.data.uploadRequestId,
     })
     .select("id, position")
     .maybeSingle();
@@ -192,14 +179,14 @@ export async function POST(request: Request, { params }: RouteContext) {
       const { data: duplicate, error: duplicateError } = await supabase
         .from("gallery_images")
         .select("id, position, gallery_id")
-        .eq("upload_request_id", uploadRequestId.data)
+        .eq("upload_request_id", input.data.uploadRequestId)
         .maybeSingle();
       if (duplicateError) {
         console.error("Could not verify an idempotent upload.", duplicateError);
       }
       if (duplicate?.gallery_id === galleryId) {
         return NextResponse.json({
-          uploaded: { id: duplicate.id, name: original.name, position: duplicate.position },
+          uploaded: { id: duplicate.id, name: input.data.originalName, position: duplicate.position },
         });
       }
     }
@@ -238,7 +225,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       console.error("Could not set the gallery cover image.", error);
       return NextResponse.json(
         {
-          uploaded: { id: image.id, name: original.name, position },
+          uploaded: { id: image.id, name: input.data.originalName, position },
           warning: "Photograph saved, but the gallery cover could not be updated.",
         },
         { status: 207 },
@@ -247,6 +234,6 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   return NextResponse.json(
-    { uploaded: { id: image.id, name: original.name, position } },
+    { uploaded: { id: image.id, name: input.data.originalName, position } },
   );
 }

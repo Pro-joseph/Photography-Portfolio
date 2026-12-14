@@ -35,6 +35,10 @@ import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import {
+  uploadSignedStorageFile,
+  type SignedStorageUpload,
+} from "@/lib/supabase/tus-upload";
+import {
   MAX_IMAGE_DIMENSION,
   MAX_ORIGINAL_BYTES,
   MAX_UPLOAD_QUEUE_ITEMS,
@@ -106,6 +110,9 @@ type ApiResult = {
   deleted?: boolean;
   pending?: number;
   cleaned?: number;
+  endpoint?: string;
+  original?: SignedStorageUpload;
+  optimized?: SignedStorageUpload;
 };
 
 const galleryCategories = [
@@ -123,36 +130,21 @@ async function responseJson(response: Response): Promise<ApiResult> {
   return response.json().catch(() => ({})) as Promise<ApiResult>;
 }
 
-function sendForm(
+async function sendJson(
   url: string,
   method: "POST" | "PUT",
-  formData: FormData,
-  onProgress: (progress: number) => void,
+  body: object,
 ): Promise<ApiResult> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open(method, url);
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      let result: ApiResult;
-      try {
-        result = JSON.parse(request.responseText) as ApiResult;
-      } catch {
-        reject(new Error("The server returned an unreadable upload response."));
-        return;
-      }
-      if (request.status < 200 || request.status >= 300) {
-        reject(new Error(result.error ?? "Photograph upload failed."));
-        return;
-      }
-      resolve(result);
-    };
-    request.onerror = () => reject(new Error("Network connection interrupted during upload."));
-    request.onabort = () => reject(new Error("Upload was cancelled."));
-    request.send(formData);
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
+  const result = await responseJson(response);
+  if (!response.ok) {
+    throw new Error(result.error ?? `Upload request failed (${response.status}).`);
+  }
+  return result;
 }
 
 function slugify(value: string) {
@@ -586,24 +578,69 @@ export function AdminDashboard({
               item.id === currentItem.id ? { ...item, status: "uploading", progress: 45 } : item,
             ),
           );
-          const formData = new FormData();
-          formData.append("original", currentMetadata.file);
-          formData.append("optimized", optimized, `${currentMetadata.file.name.replace(/\.[^.]+$/, "")}.webp`);
-          formData.append("uploadRequestId", currentMetadata.id);
-          formData.append("altText", currentMetadata.altText.trim());
-          formData.append("caption", currentMetadata.caption.trim());
-          const result = await sendForm(
+          const uploadMetadata = {
+            uploadRequestId: currentMetadata.id,
+            originalName: currentMetadata.file.name,
+            originalContentType: currentMetadata.file.type,
+            originalSize: currentMetadata.file.size,
+            optimizedSize: optimized.size,
+          };
+          const ticket = await sendJson(
+            `/api/admin/galleries/${galleryId}/uploads`,
+            "POST",
+            uploadMetadata,
+          );
+          if (!ticket.endpoint || !ticket.original || !ticket.optimized) {
+            throw new Error("The server did not prepare secure storage uploads.");
+          }
+
+          const totalBytes = currentMetadata.file.size + optimized.size;
+          let originalBytesUploaded = 0;
+          let optimizedBytesUploaded = 0;
+          const updateUploadProgress = () => {
+            const uploadedBytes = originalBytesUploaded + optimizedBytesUploaded;
+            const progress = 45 + Math.round((uploadedBytes / totalBytes) * 45);
+            updateFiles((current) =>
+              current.map((item) =>
+                item.id === currentItem.id ? { ...item, progress } : item,
+              ),
+            );
+          };
+          await uploadSignedStorageFile(
+            ticket.endpoint,
+            ticket.original,
+            currentMetadata.file,
+            (bytesUploaded) => {
+              originalBytesUploaded = Math.min(bytesUploaded, currentMetadata.file.size);
+              updateUploadProgress();
+            },
+          );
+          originalBytesUploaded = currentMetadata.file.size;
+          updateUploadProgress();
+          await uploadSignedStorageFile(
+            ticket.endpoint,
+            ticket.optimized,
+            optimized,
+            (bytesUploaded) => {
+              optimizedBytesUploaded = Math.min(bytesUploaded, optimized.size);
+              updateUploadProgress();
+            },
+          );
+          optimizedBytesUploaded = optimized.size;
+          updateUploadProgress();
+
+          updateFiles((current) =>
+            current.map((item) =>
+              item.id === currentItem.id ? { ...item, progress: 95 } : item,
+            ),
+          );
+          const result = await sendJson(
             `/api/admin/galleries/${galleryId}/images`,
             "POST",
-            formData,
-            (progress) => {
-              updateFiles((current) =>
-                current.map((item) =>
-                  item.id === currentItem.id
-                    ? { ...item, progress: 45 + Math.round(progress * 0.55) }
-                    : item,
-                ),
-              );
+            {
+              ...uploadMetadata,
+              altText: currentMetadata.altText.trim(),
+              caption: currentMetadata.caption.trim(),
             },
           );
           if (!result.uploaded) {
@@ -961,23 +998,68 @@ export function AdminDashboard({
         (progress) => setReplacementProgress(Math.round(progress * 0.45)),
         webpQuality / 100,
       );
-      const formData = new FormData();
-      formData.append("original", file);
-      formData.append("optimized", optimized, `${file.name.replace(/\.[^.]+$/, "")}.webp`);
-      formData.append("uploadRequestId", crypto.randomUUID());
-      formData.append("altText", metadata.altText);
-      formData.append("caption", metadata.caption);
-      const result = await sendForm(
+      const uploadMetadata = {
+        uploadRequestId: crypto.randomUUID(),
+        originalName: file.name,
+        originalContentType: file.type,
+        originalSize: file.size,
+        optimizedSize: optimized.size,
+      };
+      const ticket = await sendJson(
+        `/api/admin/galleries/${gallery.id}/uploads`,
+        "POST",
+        { ...uploadMetadata, imageId: image.id },
+      );
+      if (!ticket.endpoint || !ticket.original || !ticket.optimized) {
+        throw new Error("The server did not prepare secure storage uploads.");
+      }
+
+      const totalBytes = file.size + optimized.size;
+      let originalBytesUploaded = 0;
+      let optimizedBytesUploaded = 0;
+      const updateUploadProgress = () => {
+        const uploadedBytes = originalBytesUploaded + optimizedBytesUploaded;
+        setReplacementProgress(45 + Math.round((uploadedBytes / totalBytes) * 45));
+      };
+      await uploadSignedStorageFile(
+        ticket.endpoint,
+        ticket.original,
+        file,
+        (bytesUploaded) => {
+          originalBytesUploaded = Math.min(bytesUploaded, file.size);
+          updateUploadProgress();
+        },
+      );
+      originalBytesUploaded = file.size;
+      updateUploadProgress();
+      await uploadSignedStorageFile(
+        ticket.endpoint,
+        ticket.optimized,
+        optimized,
+        (bytesUploaded) => {
+          optimizedBytesUploaded = Math.min(bytesUploaded, optimized.size);
+          updateUploadProgress();
+        },
+      );
+      optimizedBytesUploaded = optimized.size;
+      updateUploadProgress();
+
+      setReplacementProgress(95);
+      const result = await sendJson(
         `/api/admin/galleries/${gallery.id}/images/${image.id}`,
         "PUT",
-        formData,
-        (progress) => setReplacementProgress(45 + Math.round(progress * 0.55)),
+        {
+          ...uploadMetadata,
+          altText: metadata.altText,
+          caption: metadata.caption,
+        },
       );
       if (!result.replaced) {
         if (result.cleanupPending) setCleanupPending(true);
         throw new Error(result.error ?? "Photograph replacement did not complete.");
       }
       await refreshGalleries();
+      setReplacementProgress(100);
       setCleanupPending(Boolean(result.cleanupPending));
       setMessage({
         error: Boolean(result.warning),

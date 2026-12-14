@@ -3,9 +3,13 @@ import { z } from "zod";
 import {
   ImageUploadError,
   cleanupStoredGalleryImage,
-  prepareGalleryImage,
-  storeGalleryImage,
+  galleryImagePaths,
+  verifyUploadedGalleryImage,
 } from "@/lib/gallery-image-storage";
+import {
+  MAX_OPTIMIZED_BYTES,
+  MAX_ORIGINAL_BYTES,
+} from "@/lib/image-optimization-options";
 import { retryStorageCleanup } from "@/lib/storage-cleanup";
 import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
@@ -24,12 +28,17 @@ const metadataSchema = z.object({
     (value.altText !== undefined || value.caption !== undefined) ||
     (value.cropX !== undefined && value.cropY !== undefined),
 ).refine((value) => (value.cropX === undefined) === (value.cropY === undefined));
+const replacementSchema = z.object({
+  uploadRequestId: z.string().uuid(),
+  originalName: z.string().trim().min(1).max(255),
+  originalContentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"]),
+  originalSize: z.number().int().positive().max(MAX_ORIGINAL_BYTES),
+  optimizedSize: z.number().int().positive().max(MAX_OPTIMIZED_BYTES),
+  altText: z.string().trim().min(3).max(300),
+  caption: z.string().trim().max(300).nullable(),
+}).strict();
 
 type RouteContext = { params: Promise<{ id: string; imageId: string }> };
-
-function isFile(entry: FormDataEntryValue | null): entry is File {
-  return entry instanceof File;
-}
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   if (!isSupabaseConfigured()) {
@@ -145,27 +154,15 @@ export async function PUT(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Studio admin access is required." }, { status: 403 });
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return NextResponse.json({ error: "Could not read the replacement photograph." }, { status: 400 });
-  }
-  const original = formData.get("original");
-  const optimized = formData.get("optimized");
-  const uploadRequestId = z.string().uuid().safeParse(formData.get("uploadRequestId"));
-  const metadata = metadataSchema.safeParse({
-    altText: formData.get("altText"),
-    caption: formData.get("caption") ?? "",
-  });
-  if (!isFile(original) || !isFile(optimized) || !uploadRequestId.success || !metadata.success) {
+  const input = replacementSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success) {
     return NextResponse.json({ error: "Choose a valid replacement and add descriptive alt text." }, { status: 400 });
   }
 
   const { data: previousAttempt, error: previousAttemptError } = await supabase
     .from("gallery_images")
     .select("id, gallery_id, image_url")
-    .eq("upload_request_id", uploadRequestId.data)
+    .eq("upload_request_id", input.data.uploadRequestId)
     .maybeSingle();
   if (previousAttemptError) {
     console.error("Could not check for a previous replacement attempt.", previousAttemptError);
@@ -190,9 +187,14 @@ export async function PUT(request: Request, { params }: RouteContext) {
   }
   if (!existingImage) return NextResponse.json({ error: "Photograph not found." }, { status: 404 });
 
-  let prepared;
+  const stored = galleryImagePaths(
+    galleryId,
+    input.data.uploadRequestId,
+    input.data.originalContentType,
+    imageId,
+  );
   try {
-    prepared = await prepareGalleryImage(original, optimized);
+    await verifyUploadedGalleryImage(supabase, stored, input.data);
   } catch (error) {
     if (error instanceof ImageUploadError) {
       return NextResponse.json(
@@ -204,29 +206,15 @@ export async function PUT(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Could not prepare this photograph." }, { status: 500 });
   }
 
-  let stored;
-  try {
-    stored = await storeGalleryImage(supabase, galleryId, uploadRequestId.data, prepared, imageId);
-  } catch (error) {
-    if (error instanceof ImageUploadError) {
-      return NextResponse.json(
-        { error: error.message, cleanupPending: error.cleanupPending },
-        { status: error.status },
-      );
-    }
-    console.error("Could not store replacement photograph.", error);
-    return NextResponse.json({ error: "Could not store this replacement." }, { status: 500 });
-  }
-
   const { data: replaced, error: replaceError } = await supabase.rpc("replace_gallery_image", {
     p_gallery_id: galleryId,
     p_image_id: imageId,
     p_image_url: stored.publicPath,
     p_public_path: stored.publicPath,
     p_original_path: stored.originalPath,
-    p_alt_text: metadata.data.altText,
-    p_caption: metadata.data.caption?.trim() || null,
-    p_upload_request_id: uploadRequestId.data,
+    p_alt_text: input.data.altText,
+    p_caption: input.data.caption?.trim() || null,
+    p_upload_request_id: input.data.uploadRequestId,
   });
   if (replaceError) {
     if (replaceError.code === "42501") {
@@ -245,7 +233,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       const { data: duplicate, error: duplicateError } = await supabase
         .from("gallery_images")
         .select("id, gallery_id")
-        .eq("upload_request_id", uploadRequestId.data)
+        .eq("upload_request_id", input.data.uploadRequestId)
         .maybeSingle();
       if (duplicateError) {
         console.error("Could not verify an idempotent replacement.", duplicateError);
