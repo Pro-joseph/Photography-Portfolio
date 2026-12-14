@@ -73,20 +73,22 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Site appearance settings are not initialized." }, { status: 500 });
   }
 
-  const savedImagePaths = new Set(
-    input.data.pages.journal.stories.map((story) => story.imagePath).filter(Boolean),
-  );
+  const savedImagePaths = new Set([
+    ...input.data.pages.journal.stories.map((story) => story.imagePath),
+    ...input.data.pages.journal.principles.map((principle) => principle.imagePath),
+  ].filter(Boolean));
   const removedImagePaths = Array.from(new Set(
-    previousContent.pages.journal.stories
-      .map((story) => story.imagePath)
-      .filter((path) => path && !savedImagePaths.has(path)),
+    [
+      ...previousContent.pages.journal.stories.map((story) => story.imagePath),
+      ...previousContent.pages.journal.principles.map((principle) => principle.imagePath),
+    ].filter((path) => path && !savedImagePaths.has(path)),
   ));
   const cleanup = await scheduleStorageCleanup(
     supabase,
     removedImagePaths.map((path) => ({ bucketId: "portfolio-public", path })),
   );
   const warning = cleanup.pending > 0
-    ? `${cleanup.pending} removed journal photograph(s) still need storage cleanup.`
+    ? `${cleanup.pending} removed journal image(s) still need storage cleanup.`
     : cleanup.error;
   return NextResponse.json({ saved: true, warning });
 }

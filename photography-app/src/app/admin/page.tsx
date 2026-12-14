@@ -7,7 +7,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/public";
 import { getAdminSession } from "@/lib/supabase/admin";
 import { getSiteAppearanceState, getSiteName } from "@/lib/site-appearance";
 import {
-  getJournalStoryImageUrlMap,
+  getJournalContentImageUrlMap,
   getSiteContentState,
 } from "@/lib/site-content-data";
 
@@ -46,7 +46,10 @@ export default async function AdminPage() {
     getSiteContentState(),
   ]);
   const storyImageUrls = Object.fromEntries(
-    await getJournalStoryImageUrlMap(contentState.content.pages.journal.stories),
+    await getJournalContentImageUrlMap(
+      contentState.content.pages.journal.stories,
+      contentState.content.pages.journal.principles,
+    ),
   );
 
   return (

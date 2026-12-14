@@ -5,10 +5,9 @@ import { JournalImage } from "@/components/journal-image";
 import { SiteLink } from "@/components/site-link";
 import { getSiteAppearance } from "@/lib/site-appearance";
 import {
-  getJournalStoryImageUrlMap,
+  getJournalContentImageUrlMap,
   getSiteContent,
 } from "@/lib/site-content-data";
-import { siteAppearanceImageSlots } from "@/lib/site-appearance-config";
 import { notFound } from "next/navigation";
 
 type JournalPageProps = {
@@ -28,15 +27,14 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
   ]);
   if (!content.visibility.pages.journal) notFound();
   const copy = content.pages.journal;
-  const principleSlots = siteAppearanceImageSlots.filter((slot) => slot.group === "Journal");
   const requestedPrinciple = Array.isArray(params.principle) ? params.principle[0] : params.principle;
-  const selectedPrinciple = principleSlots.find((slot) => slot.id === requestedPrinciple);
+  const selectedPrinciple = copy.principles.find((principle) => principle.id === requestedPrinciple);
   const storySizes = "(max-width: 700px) 88vw, (max-width: 980px) 42vw, 24vw";
   const selectedStories = selectedPrinciple
-    ? copy.stories.filter((story) => story.imageId === selectedPrinciple.id)
+    ? copy.stories.filter((story) => story.principleId === selectedPrinciple.id)
     : [];
-  const storyImageUrls = selectedPrinciple && content.visibility.sections.journal.stories
-    ? await getJournalStoryImageUrlMap(selectedStories)
+  const journalImageUrls = content.visibility.sections.journal.stories
+    ? await getJournalContentImageUrlMap(copy.stories, copy.principles)
     : new Map<string, string>();
 
   return (
@@ -59,18 +57,18 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
                 <ArrowLeft aria-hidden="true" size={15} /> All principles
               </SiteLink>
               <p className="eyebrow">A principle in practice</p>
-              <h1>{selectedPrinciple.label}</h1>
+              <h1>{selectedPrinciple.title}</h1>
               {content.visibility.sections.journal.intro ? <p>{copy.intro.body}</p> : null}
             </section>
             <JournalPrincipleGallery
-              principleTitle={selectedPrinciple.label}
+              principleTitle={selectedPrinciple.title}
               stories={selectedStories.map((story) => ({
                 title: story.title,
                 category: story.category,
                 date: story.date,
-                src: story.imagePath
-                  ? storyImageUrls.get(story.imagePath) ?? appearance.images[story.imageId]
-                  : appearance.images[story.imageId],
+                src: journalImageUrls.get(story.imagePath)
+                  ?? journalImageUrls.get(selectedPrinciple.imagePath)
+                  ?? appearance.images[selectedPrinciple.fallbackImageId],
               }))}
               viewerContent={content.viewer}
             />
@@ -80,12 +78,12 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
           </>
         ) : (
           <section aria-label="Journal principles" className="journal-grid journal-principles">
-            {principleSlots.map((principle, index) => {
-              const storyCount = copy.stories.filter((story) => story.imageId === principle.id).length;
+            {copy.principles.map((principle, index) => {
+              const storyCount = copy.stories.filter((story) => story.principleId === principle.id).length;
               return (
                 <article className="journal-card" key={principle.id}>
                   <SiteLink
-                    aria-label={`Explore ${principle.label}`}
+                    aria-label={`Explore ${principle.title}`}
                     className="journal-card-link"
                     href={`/journal?principle=${principle.id}`}
                   >
@@ -93,11 +91,11 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
                       aspectRatio={4 / 3}
                       fit="cover"
                       sizes={storySizes}
-                      src={appearance.images[principle.id]}
+                      src={journalImageUrls.get(principle.imagePath) ?? appearance.images[principle.fallbackImageId]}
                     />
                     <div className="journal-card-copy">
                       <p className="eyebrow">Principle {String(index + 1).padStart(2, "0")}</p>
-                      <h2>{principle.label}</h2>
+                      <h2>{principle.title}</h2>
                       <span className="text-link">
                         {storyCount} {storyCount === 1 ? "story" : "stories"} <ArrowUpRight aria-hidden="true" size={15} />
                       </span>

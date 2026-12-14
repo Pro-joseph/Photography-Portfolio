@@ -43,5 +43,5 @@ export default async function JournalStoryPage({ params }: JournalStoryPageProps
     notFound();
   }
 
-  redirect(`/journal?principle=${result.story.imageId}`);
+  redirect(`/journal?principle=${result.story.principleId}`);
 }

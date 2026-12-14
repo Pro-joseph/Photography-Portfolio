@@ -6,9 +6,9 @@ import { useState } from "react";
 import {
   DEFAULT_SITE_CONTENT,
   siteContentSchema,
+  type JournalPrinciple,
   type SiteContent,
 } from "@/lib/site-content";
-import { siteAppearanceImageSlots } from "@/lib/site-appearance-config";
 import {
   MAX_SITE_IMAGE_BYTES,
   MAX_SITE_UPLOAD_BYTES,
@@ -29,6 +29,7 @@ type ContentSection = {
 };
 
 type ContentMessage = { error: boolean; text: string };
+type PrincipleOption = Pick<JournalPrinciple, "id" | "title">;
 
 function JournalStoryImageField({
   path,
@@ -68,6 +69,7 @@ function JournalStoryImageField({
       }
       const formData = new FormData();
       formData.append("file", optimized, `${file.name.replace(/\.[^.]+$/, "")}.webp`);
+      formData.append("purpose", path[2] === "principles" ? "principles" : "stories");
       const response = await fetch("/api/admin/site-content/images", {
         method: "POST",
         body: formData,
@@ -78,7 +80,7 @@ function JournalStoryImageField({
         url?: string;
       };
       if (!response.ok || !result.path || !result.url) {
-        throw new Error(result.error ?? "Could not upload this story photograph.");
+        throw new Error(result.error ?? "Could not upload this journal photograph.");
       }
       onChange(path, result.path);
       onImageUploaded(result.path, result.url);
@@ -86,7 +88,7 @@ function JournalStoryImageField({
       setError(
         uploadError instanceof Error
           ? uploadError.message
-          : "Could not upload this story photograph.",
+          : "Could not upload this journal photograph.",
       );
     } finally {
       setUploading(false);
@@ -95,7 +97,7 @@ function JournalStoryImageField({
 
   return (
     <div className="site-content-field site-content-story-image-field">
-      <span>Story photograph</span>
+      <span>{path[2] === "principles" ? "Principle cover" : "Story photograph"}</span>
       {previewUrl ? (
         <Image
           alt=""
@@ -105,7 +107,9 @@ function JournalStoryImageField({
           width={360}
         />
       ) : (
-        <p>Upload an individual photograph for this story.</p>
+        <p>{path[2] === "principles"
+          ? "Upload a cover photograph for this principle."
+          : "Upload an individual photograph for this story."}</p>
       )}
       <label className="site-content-story-image-upload">
         <span>{uploading ? "Uploading…" : value ? "Replace photograph" : "Choose photograph"}</span>
@@ -190,6 +194,8 @@ function EditorField({
   imageUrls,
   onImageUploaded,
   databaseReady,
+  principles,
+  journalStories,
 }: {
   fieldKey: string;
   path: string[];
@@ -198,13 +204,18 @@ function EditorField({
   imageUrls: Record<string, string>;
   onImageUploaded: (path: string, url: string) => void;
   databaseReady: boolean;
+  principles: PrincipleOption[];
+  journalStories: Array<{ principleId: string }>;
 }) {
+  const isPrincipleRecord = path[0] === "pages" && path[1] === "journal" && path[2] === "principles";
+  if (isPrincipleRecord && (fieldKey === "id" || fieldKey === "fallbackImageId")) return null;
+
   if (
     fieldKey === "imagePath"
     && typeof value === "string"
     && path[0] === "pages"
     && path[1] === "journal"
-    && path[2] === "stories"
+    && (path[2] === "stories" || path[2] === "principles")
   ) {
     return (
       <JournalStoryImageField
@@ -218,7 +229,7 @@ function EditorField({
     );
   }
 
-  if (fieldKey === "imageId" && typeof value === "string") {
+  if (fieldKey === "principleId" && typeof value === "string") {
     if (path[0] === "pages" && path[1] === "journal" && path[2] === "stories") {
       return (
         <label className="site-content-field">
@@ -227,15 +238,22 @@ function EditorField({
             onChange={(event) => onChange(path, event.target.value)}
             value={value}
           >
-            {siteAppearanceImageSlots
-              .filter((slot) => slot.group === "Journal")
-              .map((slot) => (
-                <option key={slot.id} value={slot.id}>{slot.label}</option>
+            {principles.map((principle) => (
+                <option key={principle.id} value={principle.id}>{principle.title}</option>
               ))}
           </select>
         </label>
       );
     }
+    return (
+      <div className="site-content-fixed-field">
+        <span>Image slot</span>
+        <code>{humanize(value)}</code>
+      </div>
+    );
+  }
+
+  if (fieldKey === "imageId" && typeof value === "string") {
     return (
       <div className="site-content-fixed-field">
         <span>Image slot</span>
@@ -307,12 +325,14 @@ function EditorField({
                   fieldKey={`item ${index + 1}`}
                   databaseReady={databaseReady}
                   imageUrls={imageUrls}
+                  journalStories={journalStories}
                   onChange={onChange}
                   onImageUploaded={onImageUploaded}
                   path={itemPath}
+                  principles={principles}
                   value={item}
                 />
-                {canManageLinks || canManageStories ? (
+                {canManageLinks || canManageStories || path.join(".") === "pages.journal.principles" ? (
                   <div className="site-content-item-actions">
                     <button
                       disabled={index === 0}
@@ -337,7 +357,15 @@ function EditorField({
                       Move down
                     </button>
                     <button
-                      disabled={value.length <= 1}
+                      disabled={
+                        value.length <= 1
+                        || (
+                          path.join(".") === "pages.journal.principles"
+                          && journalStories.some((story) => (
+                            isRecord(item) && story.principleId === item.id
+                          ))
+                        )
+                      }
                       onClick={() => onChange(path, value.filter((_, itemIndex) => itemIndex !== index))}
                       type="button"
                     >
@@ -345,33 +373,55 @@ function EditorField({
                     </button>
                   </div>
                 ) : null}
+                {path.join(".") === "pages.journal.principles"
+                && isRecord(item)
+                && journalStories.some((story) => story.principleId === item.id) ? (
+                  <small>Move this principle&apos;s stories elsewhere before removing it.</small>
+                ) : null}
               </fieldset>
             );
           })}
         </div>
-        {canManageLinks || canManageStories ? (
+        {canManageLinks || canManageStories || path.join(".") === "pages.journal.principles" ? (
           <button
             className="site-content-add-link"
-            disabled={canManageStories ? value.length >= 30 : value.length >= maxLinks}
-            onClick={() => onChange(path, [
-              ...value,
-              canManageStories
+            disabled={
+              (canManageStories && (value.length >= 30 || principles.length === 0))
+              || (canManageLinks && value.length >= maxLinks)
+            }
+            onClick={() => {
+              const nextItem = path.join(".") === "pages.journal.principles"
                 ? {
-                    date: "New story",
-                    category: "Journal",
-                    title: "A new story",
-                    slug: "",
-                    body: "Write your story here.",
+                    id: `principle-${crypto.randomUUID()}`,
+                    title: "A new principle",
                     imagePath: "",
-                    imageId: "journalSummer",
-                    action: { label: "Read the story", href: "/journal" },
+                    fallbackImageId: "journalSummer",
                   }
-                : { label: "New link", href: "/contact" },
-            ])}
+                : canManageStories
+                  ? {
+                      date: "New story",
+                      category: "Journal",
+                      title: "A new story",
+                      slug: "",
+                      body: "Write your story here.",
+                      imagePath: "",
+                      principleId: principles[0]?.id ?? "",
+                      action: { label: "Read the story", href: "/journal" },
+                    }
+                  : { label: "New link", href: "/contact" };
+              onChange(path, [...value, nextItem]);
+            }}
             type="button"
           >
-            {canManageStories ? "+ Add story" : "+ Add link"}
+            {path.join(".") === "pages.journal.principles"
+              ? "+ Add principle"
+              : canManageStories
+                ? "+ Add story"
+                : "+ Add link"}
           </button>
+        ) : null}
+        {canManageStories && principles.length === 0 ? (
+          <small>Add a principle before creating journal stories.</small>
         ) : null}
       </fieldset>
     );
@@ -387,10 +437,12 @@ function EditorField({
               fieldKey={key}
               databaseReady={databaseReady}
               imageUrls={imageUrls}
+              journalStories={journalStories}
               key={key}
               onChange={onChange}
               onImageUploaded={onImageUploaded}
               path={[...path, key]}
+              principles={principles}
               value={child}
             />
           ))}
@@ -417,6 +469,22 @@ export function SiteContentPanel({
 
   const activeSection = sections.find((section) => section.id === activeSectionId) ?? sections[0];
   const sectionValue = readPath(draft, activeSection.path);
+  const rawPrinciples = readPath(draft, ["pages", "journal", "principles"]);
+  const principles: Array<Pick<JournalPrinciple, "id" | "title">> = Array.isArray(rawPrinciples)
+    ? rawPrinciples.flatMap((item) => (
+      isRecord(item) && typeof item.id === "string" && typeof item.title === "string"
+        ? [{ id: item.id, title: item.title }]
+        : []
+    ))
+    : [];
+  const rawStories = readPath(draft, ["pages", "journal", "stories"]);
+  const journalStories: Array<{ principleId: string }> = Array.isArray(rawStories)
+    ? rawStories.flatMap((item) => (
+      isRecord(item) && typeof item.principleId === "string"
+        ? [{ principleId: item.principleId }]
+        : []
+    ))
+    : [];
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedContent);
 
   function updateContent(path: string[], nextValue: unknown) {
@@ -535,12 +603,14 @@ export function SiteContentPanel({
               databaseReady={contentDatabaseReady}
               fieldKey={activeSection.label}
               imageUrls={storyImageUrls}
+              journalStories={journalStories}
               onChange={updateContent}
               onImageUploaded={(path, url) => setStoryImageUrls((current) => ({
                 ...current,
                 [path]: url,
               }))}
               path={activeSection.path}
+              principles={principles}
               value={sectionValue}
             />
           </div>

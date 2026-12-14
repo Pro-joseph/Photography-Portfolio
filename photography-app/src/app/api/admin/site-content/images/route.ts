@@ -34,9 +34,13 @@ export async function POST(request: Request) {
   try {
     formData = await request.formData();
   } catch {
-    return NextResponse.json({ error: "Could not read the journal photograph upload." }, { status: 400 });
+    return NextResponse.json({ error: "Could not read the journal image upload." }, { status: 400 });
   }
   const file = formData.get("file");
+  const purpose = formData.get("purpose");
+  if (purpose !== "stories" && purpose !== "principles") {
+    return NextResponse.json({ error: "Choose whether this image is for a story or principle." }, { status: 400 });
+  }
   if (!isFile(file) || !imageTypes.has(file.type) || file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
     return NextResponse.json(
       { error: "Choose a JPEG, PNG, WebP or AVIF image no larger than 100 MB." },
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The optimized photograph is too large to store." }, { status: 400 });
   }
 
-  const path = `site-assets/journal-stories/${randomUUID()}.webp`;
+  const path = `site-assets/journal-${purpose}/${randomUUID()}.webp`;
   const { error: uploadError } = await supabase.storage
     .from("portfolio-public")
     .upload(path, optimized, {
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
       upsert: false,
     });
   if (uploadError) {
-    console.error("Could not store the journal story photograph.", uploadError);
+    console.error("Could not store the journal photograph.", uploadError);
     return NextResponse.json({ error: "Could not store the optimized photograph." }, { status: 500 });
   }
 
@@ -90,7 +94,7 @@ export async function POST(request: Request) {
     .from("portfolio-public")
     .createSignedUrl(path, SIGNED_IMAGE_URL_TTL_SECONDS);
   if (signedUrlError || !signedImage?.signedUrl) {
-    console.error("Could not create a secure URL for the journal story photograph.", signedUrlError);
+    console.error("Could not create a secure URL for the journal photograph.", signedUrlError);
     const cleanup = await scheduleStorageCleanup(supabase, [{ bucketId: "portfolio-public", path }]);
     return NextResponse.json(
       {

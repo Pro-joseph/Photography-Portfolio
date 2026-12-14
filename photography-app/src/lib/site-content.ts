@@ -19,10 +19,15 @@ const href = z.string().trim().min(1).max(2048).refine((value) => {
 
 const link = z.object({ label: text, href }).strict();
 const metadata = z.object({ title: text, description: paragraph }).strict();
-const journalStoryImagePath = z.string().trim().max(512).refine(
-  (value) => value === "" || /^site-assets\/journal-stories\/[0-9a-f-]+\.webp$/i.test(value),
-  "Choose a story image uploaded through the studio.",
+const journalImagePath = z.string().trim().max(512).refine(
+  (value) => value === "" || /^site-assets\/(?:journal-(?:stories|principles)|journalSummer|journalUnexpected|journalOwn)\/[0-9a-f-]+\.webp$/i.test(value),
+  "Choose an image uploaded through the studio.",
 ).default("");
+const journalPrincipleId = z.string().trim().min(1).max(100).regex(
+  /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
+  "Use letters, numbers, hyphens or underscores for a principle ID.",
+);
+const journalPrincipleImageId = z.enum(["journalSummer", "journalUnexpected", "journalOwn"]);
 
 const defaultVisibility = {
   header: true,
@@ -223,14 +228,20 @@ export const siteContentSchema = z.object({
         body: paragraph,
         aside: text,
       }).strict(),
+      principles: z.array(z.object({
+        id: journalPrincipleId,
+        title: text,
+        imagePath: journalImagePath,
+        fallbackImageId: journalPrincipleImageId,
+      }).strict()).min(1),
       stories: z.array(z.object({
         date: text,
         category: text,
         title: text,
         slug: z.string().trim().max(120).default(""),
         body: paragraph.default("The story is being gathered here. Please check back soon."),
-        imagePath: journalStoryImagePath,
-        imageId: z.enum(["journalSummer", "journalUnexpected", "journalOwn"]),
+        imagePath: journalImagePath,
+        principleId: journalPrincipleId,
         action: link,
       }).strict()).min(1).max(30),
     }).strict(),
@@ -329,11 +340,33 @@ export const siteContentSchema = z.object({
     fullscreenUnavailable: text,
     fullscreenError: text,
   }).strict(),
-}).strict();
+}).strict().superRefine((content, context) => {
+  const principleIds = new Set<string>();
+  content.pages.journal.principles.forEach((principle, index) => {
+    if (principleIds.has(principle.id)) {
+      context.addIssue({
+        code: "custom",
+        path: ["pages", "journal", "principles", index, "id"],
+        message: "Each principle must have a unique ID.",
+      });
+    }
+    principleIds.add(principle.id);
+  });
+  content.pages.journal.stories.forEach((story, index) => {
+    if (!principleIds.has(story.principleId)) {
+      context.addIssue({
+        code: "custom",
+        path: ["pages", "journal", "stories", index, "principleId"],
+        message: "Choose a principle that exists.",
+      });
+    }
+  });
+});
 
 export type SiteContent = z.infer<typeof siteContentSchema>;
 export type SitePageKey = keyof SiteContent["visibility"]["pages"];
 export type JournalStory = SiteContent["pages"]["journal"]["stories"][number];
+export type JournalPrinciple = SiteContent["pages"]["journal"]["principles"][number];
 
 export function getJournalStorySlug(stories: readonly JournalStory[], storyIndex: number) {
   const used = new Set<string>();
@@ -541,6 +574,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
         body: "Stories from the places I go, the people I meet and the moments in between.",
         aside: "THE JOURNAL · FIELD NOTES",
       },
+      principles: [
+        {
+          id: "journalSummer",
+          title: "Summer in Provence",
+          imagePath: "",
+          fallbackImageId: "journalSummer",
+        },
+        {
+          id: "journalUnexpected",
+          title: "Room for the unexpected",
+          imagePath: "",
+          fallbackImageId: "journalUnexpected",
+        },
+        {
+          id: "journalOwn",
+          title: "Photographs that feel like your own",
+          imagePath: "",
+          fallbackImageId: "journalOwn",
+        },
+      ],
       stories: [
         {
           date: "02.06.25",
@@ -549,7 +602,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           slug: "slower-summer-provence",
           body: "We left before the day became warm, taking the long road through villages still waking up. The markets were setting out peaches and apricots; shutters opened one by one in the pale morning light.\n\nThere was no itinerary to keep and nowhere we needed to be. We stopped when a lane looked inviting, ate lunch in the shade, and let the afternoon stretch as far as it wanted to. These are the days I keep coming back to: unhurried, sun-warmed, and full of small things.",
           imagePath: "",
-          imageId: "journalSummer",
+          principleId: "journalSummer",
           action: { label: "Read the story", href: "/portfolio" },
         },
         {
@@ -559,7 +612,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           slug: "room-for-the-unexpected",
           body: "The photographs I remember most rarely happen on cue. They arrive in the pause after a plan changes: a laugh from the next room, a sudden patch of window light, the walk we take because the first location feels too busy.\n\nLeaving space is part of the work. It lets people settle into themselves and gives a day room to become its own story. The camera can wait. The good things usually find us.",
           imagePath: "",
-          imageId: "journalUnexpected",
+          principleId: "journalUnexpected",
           action: { label: "Read the story", href: "/portfolio" },
         },
         {
@@ -569,7 +622,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = siteContentSchema.parse({
           slug: "photographs-that-feel-like-your-own",
           body: "The photographs that feel most like us are rarely the ones where everything is perfectly arranged. They are the familiar gestures, the crooked smile, the way someone reaches for your hand without thinking.\n\nI want a photograph to feel less like a pose and more like a place you can return to. A record of how it felt to be there, with all the ordinary details that turn out not to be ordinary at all.",
           imagePath: "",
-          imageId: "journalOwn",
+          principleId: "journalOwn",
           action: { label: "Read the story", href: "/portfolio" },
         },
       ],

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import {
   DEFAULT_SITE_CONTENT,
+  type JournalPrinciple,
   type JournalStory,
   siteContentSchema,
 } from "@/lib/site-content";
@@ -57,14 +58,20 @@ export async function getSiteContent() {
   return (await getSiteContentState()).content;
 }
 
-export async function getJournalStoryImageUrlMap(stories: readonly JournalStory[]) {
-  const paths = stories.flatMap((story) => story.imagePath ? [story.imagePath] : []);
+export async function getJournalContentImageUrlMap(
+  stories: readonly JournalStory[],
+  principles: readonly JournalPrinciple[],
+) {
+  const paths = [
+    ...stories.flatMap((story) => story.imagePath ? [story.imagePath] : []),
+    ...principles.flatMap((principle) => principle.imagePath ? [principle.imagePath] : []),
+  ];
   if (paths.length === 0) return new Map<string, string>();
 
   try {
     return await createPortfolioImageUrlMap(createClient(), paths);
   } catch (error) {
-    console.error("Could not create secure URLs for journal story photographs.", error);
-    throw new Error("Journal story photographs are temporarily unavailable.");
+    console.error("Could not create secure URLs for journal photographs.", error);
+    throw new Error("Journal photographs are temporarily unavailable.");
   }
 }

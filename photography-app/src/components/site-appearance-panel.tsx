@@ -35,6 +35,9 @@ type ApiResult = {
 };
 type Message = { error: boolean; text: string };
 
+const editableAppearanceImageSlots: Array<(typeof siteAppearanceImageSlots)[number]> =
+  siteAppearanceImageSlots.filter((slot) => slot.group !== "Journal");
+
 const colorFields: { id: keyof SiteAppearanceColors; label: string }[] = [
   { id: "page", label: "Page background" },
   { id: "surface", label: "Section surface" },
@@ -408,11 +411,11 @@ export function SiteAppearancePanel({
               Apply supabase/migrations/008_image_crop_positions.sql to save crop framing.
             </p>
           ) : null}
-          {Array.from(new Set(siteAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
+          {Array.from(new Set(editableAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
             <div className="appearance-image-group" key={group}>
               <p className="eyebrow">{group}</p>
               <div className="appearance-image-grid">
-                {siteAppearanceImageSlots
+                {editableAppearanceImageSlots
                   .filter((slot) => slot.group === group)
                   .map((slot) => {
                     const isBusy = busyImageId === slot.id;
