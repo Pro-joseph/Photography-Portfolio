@@ -247,6 +247,43 @@ function EditorField({
     path[0] === "pages" && path[1] === "journal" && path[2] === "principles";
   if (isPrincipleRecord && (fieldKey === "id" || fieldKey === "fallbackImageId")) return null;
 
+  const isJournalStoryRecord =
+    path[0] === "pages" &&
+    path[1] === "journal" &&
+    path[2] === "stories" &&
+    path.length === 4 &&
+    isRecord(value);
+  if (isJournalStoryRecord) {
+    return (
+      <div className="content-root-stack">
+        <EditorField
+          databaseReady={databaseReady}
+          depth={depth + 1}
+          fieldKey="principleId"
+          imageUrls={imageUrls}
+          journalStories={journalStories}
+          onChange={onChange}
+          onImageUploaded={onImageUploaded}
+          path={[...path, "principleId"]}
+          principles={principles}
+          value={value.principleId}
+        />
+        <EditorField
+          databaseReady={databaseReady}
+          depth={depth + 1}
+          fieldKey="imagePath"
+          imageUrls={imageUrls}
+          journalStories={journalStories}
+          onChange={onChange}
+          onImageUploaded={onImageUploaded}
+          path={[...path, "imagePath"]}
+          principles={principles}
+          value={value.imagePath}
+        />
+      </div>
+    );
+  }
+
   if (
     fieldKey === "imagePath" &&
     typeof value === "string" &&
@@ -351,18 +388,23 @@ function EditorField({
     const isPrinciples = path.join(".") === "pages.journal.principles";
     const canManageArray = canManageLinks || canManageStories || isPrinciples;
     const maxLinks = path[0] === "navigation" ? 10 : 12;
+    const itemCountLabel = canManageStories
+      ? `${value.length} ${value.length === 1 ? "image" : "images"}`
+      : `${value.length} ${value.length === 1 ? "item" : "items"}`;
 
     return (
       <div className="content-section-block is-full">
         <div className="content-array-header">
-          <h4>{humanize(fieldKey)}</h4>
-          <span>{value.length} {value.length === 1 ? "item" : "items"}</span>
+          <h4>{canManageStories ? "Photographs" : humanize(fieldKey)}</h4>
+          <span>{itemCountLabel}</span>
         </div>
 
         <div className="content-array-list">
           {value.map((item, index) => {
             const itemPath = [...path, String(index)];
-            const title = itemSummaryTitle(item, `Item ${index + 1}`);
+            const title = canManageStories
+              ? "Photograph"
+              : itemSummaryTitle(item, `Item ${index + 1}`);
             const lockedPrinciple =
               isPrinciples &&
               journalStories.some((story) => isRecord(item) && story.principleId === item.id);
@@ -466,14 +508,8 @@ function EditorField({
                   }
                 : canManageStories
                   ? {
-                      date: "New story",
-                      category: "Journal",
-                      title: "A new story",
-                      slug: "",
-                      body: "Write your story here.",
                       imagePath: "",
                       principleId: principles[0]?.id ?? "",
-                      action: { label: "Read the story", href: "/journal" },
                     }
                   : { label: "New link", href: "/contact" };
               onChange(path, [...value, nextItem]);
@@ -484,14 +520,14 @@ function EditorField({
             {isPrinciples
               ? "Add principle"
               : canManageStories
-                ? "Add story"
+                ? "Add image"
                 : "Add link"}
           </button>
         ) : null}
 
         {canManageStories && principles.length === 0 ? (
           <small className="content-helper-note">
-            Add a principle before creating journal stories.
+            Add a principle before adding journal images.
           </small>
         ) : null}
       </div>
@@ -532,7 +568,11 @@ function EditorField({
 
           {nestedEntries.map(([key, child]) => (
             <section className="studio-card studio-card-padded" key={key}>
-              <h3 className="content-group-heading">{humanize(key)}</h3>
+              <h3 className="content-group-heading">
+                {path.join(".") === "pages.journal" && key === "stories"
+                  ? "Journal images"
+                  : humanize(key)}
+              </h3>
               <EditorField
                 databaseReady={databaseReady}
                 depth={depth + 1}
@@ -674,7 +714,7 @@ export function SiteContentPanel({
           </div>
           <h1>Copy, menus &amp; visibility</h1>
           <p className="studio-subtitle">
-            Edit public-site copy, navigation links, page visibility, and Journal stories.
+            Edit public-site copy, navigation links, page visibility, and Journal images.
           </p>
         </div>
         <div className="studio-stage-actions">

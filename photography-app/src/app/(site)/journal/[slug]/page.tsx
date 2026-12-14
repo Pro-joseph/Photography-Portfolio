@@ -27,8 +27,8 @@ export async function generateMetadata({ params }: JournalStoryPageProps): Promi
     return { title: "Story not found" };
   }
   return {
-    title: result.story.title,
-    description: result.story.body.slice(0, 160),
+    title: result.story.title ?? "Journal photograph",
+    description: result.story.body?.slice(0, 160) ?? "A photograph from the journal.",
   };
 }
 

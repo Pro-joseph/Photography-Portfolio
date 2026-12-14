@@ -31,7 +31,7 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
   const selectedPrinciple = copy.principles.find((principle) => principle.id === requestedPrinciple);
   const storySizes = "(max-width: 700px) 88vw, (max-width: 980px) 42vw, 24vw";
   const selectedStories = selectedPrinciple
-    ? copy.stories.filter((story) => story.principleId === selectedPrinciple.id)
+    ? copy.stories.filter((story) => story.principleId === selectedPrinciple.id && story.imagePath)
     : [];
   const journalImageUrls = content.visibility.sections.journal.stories
     ? await getJournalContentImageUrlMap(copy.stories, copy.principles)
@@ -56,30 +56,23 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
               <SiteLink className="text-link" href="/journal">
                 <ArrowLeft aria-hidden="true" size={15} /> All principles
               </SiteLink>
-              <p className="eyebrow">A principle in practice</p>
               <h1>{selectedPrinciple.title}</h1>
-              {content.visibility.sections.journal.intro ? <p>{copy.intro.body}</p> : null}
             </section>
             <JournalPrincipleGallery
               principleTitle={selectedPrinciple.title}
-              stories={selectedStories.map((story) => ({
-                title: story.title,
-                category: story.category,
-                date: story.date,
+              stories={selectedStories.map((story, index) => ({
+                alt: `Photograph ${index + 1} in ${selectedPrinciple.title}`,
                 src: journalImageUrls.get(story.imagePath)
-                  ?? journalImageUrls.get(selectedPrinciple.imagePath)
                   ?? appearance.images[selectedPrinciple.fallbackImageId],
               }))}
-              viewerContent={content.viewer}
             />
-            {selectedStories.length === 0 ? (
-              <p className="journal-empty">New stories for this principle are on their way.</p>
-            ) : null}
           </>
         ) : (
           <section aria-label="Journal principles" className="journal-grid journal-principles">
             {copy.principles.map((principle, index) => {
-              const storyCount = copy.stories.filter((story) => story.principleId === principle.id).length;
+              const imageCount = copy.stories.filter(
+                (story) => story.principleId === principle.id && story.imagePath,
+              ).length;
               return (
                 <article className="journal-card" key={principle.id}>
                   <SiteLink
@@ -97,7 +90,7 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
                       <p className="eyebrow">Principle {String(index + 1).padStart(2, "0")}</p>
                       <h2>{principle.title}</h2>
                       <span className="text-link">
-                        {storyCount} {storyCount === 1 ? "story" : "stories"} <ArrowUpRight aria-hidden="true" size={15} />
+                        {imageCount} {imageCount === 1 ? "image" : "images"} <ArrowUpRight aria-hidden="true" size={15} />
                       </span>
                     </div>
                   </SiteLink>

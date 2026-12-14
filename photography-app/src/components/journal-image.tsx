@@ -5,11 +5,13 @@ import { useState } from "react";
 
 export function JournalImage({
   src,
+  alt = "",
   sizes,
   aspectRatio,
   fit = "contain",
 }: {
   src: string;
+  alt?: string;
   sizes: string;
   aspectRatio?: number;
   fit?: "contain" | "cover";
@@ -22,7 +24,7 @@ export function JournalImage({
       style={aspectRatio ? { aspectRatio } : naturalAspectRatio ? { aspectRatio: naturalAspectRatio } : undefined}
     >
       <Image
-        alt=""
+        alt={alt}
         fill
         onLoad={(event) => {
           const { naturalWidth, naturalHeight } = event.currentTarget;

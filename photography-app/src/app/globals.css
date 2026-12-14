@@ -1825,17 +1825,6 @@ figure {
   display: block;
 }
 
-.journal-story-tile {
-  width: 100%;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
 .journal-card-link:focus-visible {
   outline-offset: 7px;
 }
@@ -1869,12 +1858,6 @@ figure {
   font-weight: 400;
   letter-spacing: -0.035em;
   line-height: 1.08;
-}
-
-.journal-empty {
-  padding: 0 13% 120px;
-  color: var(--muted);
-  font-size: 14px;
 }
 
 .journal-story-page {
@@ -2865,9 +2848,7 @@ figure {
     font-size: clamp(43px, 12vw, 68px);
   }
 
-  .journal-empty {
-    padding: 0 7% 75px;
-  }
+
 
   .contact-page {
     padding-bottom: 75px;
