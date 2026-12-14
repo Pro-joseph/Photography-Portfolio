@@ -1835,7 +1835,24 @@ figure {
   background: var(--cream);
 }
 
+.journal-image-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.journal-image-trigger:focus-visible {
+  outline-offset: 7px;
+}
+
 .journal-card-link:hover .journal-image img {
+  transform: scale(1.025);
+}
+
+.journal-image-trigger:hover .journal-image img {
   transform: scale(1.025);
 }
 

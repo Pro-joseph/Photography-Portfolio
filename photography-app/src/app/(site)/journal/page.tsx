@@ -60,6 +60,7 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
             </section>
             <JournalPrincipleGallery
               principleTitle={selectedPrinciple.title}
+              viewerContent={content.viewer}
               stories={selectedStories.map((story, index) => ({
                 alt: `Photograph ${index + 1} in ${selectedPrinciple.title}`,
                 src: journalImageUrls.get(story.imagePath)
