@@ -15,6 +15,7 @@ type Props = Pick<ComponentProps<typeof AdminDashboard>, "initialGalleries"> &
     | "siteNameDatabaseReady"
     | "imageCropSettingsReady"
     | "mobileHeroImageReady"
+    | "brandAssetsReady"
   > &
   Pick<
     ComponentProps<typeof SiteContentPanel>,
@@ -30,6 +31,7 @@ export function AdminWorkspace({
   siteNameDatabaseReady,
   imageCropSettingsReady,
   mobileHeroImageReady,
+  brandAssetsReady,
   initialContent,
   initialImageUrls,
   contentDatabaseReady,
@@ -44,6 +46,7 @@ export function AdminWorkspace({
           initialSiteName={initialSiteName}
           imageCropSettingsReady={imageCropSettingsReady}
           mobileHeroImageReady={mobileHeroImageReady}
+          brandAssetsReady={brandAssetsReady}
           siteNameDatabaseReady={siteNameDatabaseReady}
         />
       }
@@ -56,6 +59,7 @@ export function AdminWorkspace({
       }
       initialGalleries={initialGalleries}
       siteName={initialSiteName}
+      brandLogoSrc={initialAppearance.images.siteLogo || undefined}
     />
   );
 }

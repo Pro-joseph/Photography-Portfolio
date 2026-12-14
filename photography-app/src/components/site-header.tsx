@@ -2,15 +2,18 @@
 
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { SiteBrandImage } from "@/components/site-brand-image";
 import { SiteLink } from "@/components/site-link";
 import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import type { SiteContent } from "@/lib/site-content";
 
 export function SiteHeader({
   siteName,
+  logoSrc,
   content,
 }: {
   siteName: string;
+  logoSrc?: string;
   content: Omit<SiteContent["navigation"], "contact"> & {
     wordmarkNote: string;
     homeHref: string | null;
@@ -21,7 +24,9 @@ export function SiteHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const wordmark = (
     <>
-      <span className="wordmark-name">{SITE_BRAND_MARK}</span>
+      {logoSrc
+        ? <SiteBrandImage className="wordmark-logo-image" src={logoSrc} />
+        : <span className="wordmark-name">{SITE_BRAND_MARK}</span>}
       <span className="wordmark-note">{content.wordmarkNote}</span>
     </>
   );

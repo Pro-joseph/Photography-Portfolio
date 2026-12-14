@@ -10,8 +10,10 @@ import {
   type SiteAppearanceColors,
   type SiteAppearanceImageId,
 } from "@/lib/site-appearance-config";
+import { SiteBrandImage } from "@/components/site-brand-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import { optimizeImage } from "@/lib/optimize-image";
+import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import {
   MAX_SITE_IMAGE_BYTES,
   MAX_SITE_UPLOAD_BYTES,
@@ -26,6 +28,7 @@ type Props = {
   siteNameDatabaseReady: boolean;
   imageCropSettingsReady: boolean;
   mobileHeroImageReady: boolean;
+  brandAssetsReady: boolean;
 };
 
 type ApiResult = {
@@ -62,6 +65,7 @@ export function SiteAppearancePanel({
   siteNameDatabaseReady,
   imageCropSettingsReady,
   mobileHeroImageReady,
+  brandAssetsReady,
 }: Props) {
   const router = useRouter();
   const [siteName, setSiteName] = useState(initialSiteName);
@@ -143,6 +147,13 @@ export function SiteAppearancePanel({
       setMessage({
         error: true,
         text: "Apply supabase/migrations/011_mobile_hero_image.sql before saving the mobile homepage image.",
+      });
+      return;
+    }
+    if ((imageId === "siteLogo" || imageId === "siteIcon") && !brandAssetsReady) {
+      setMessage({
+        error: true,
+        text: "Apply supabase/migrations/012_brand_logo_and_icon.sql before saving the site logo or icon.",
       });
       return;
     }
@@ -360,7 +371,7 @@ export function SiteAppearancePanel({
               required
               value={siteName}
             />
-            <p>Updates the site branding, browser title, and search preview.</p>
+            <p>Updates the browser title and search preview. Set your logo image below.</p>
           </form>
         </section>
         <p className="appearance-intro">
@@ -410,7 +421,11 @@ export function SiteAppearancePanel({
             style={previewStyle}
           >
             <div className="appearance-preview-bar">
-              <span>{siteName.trim() || initialSiteName}</span>
+              <span>
+                {images.siteLogo
+                  ? <SiteBrandImage className="appearance-preview-logo" src={images.siteLogo} />
+                  : SITE_BRAND_MARK}
+              </span>
               <small>STUDIO · PHOTOGRAPHY</small>
               <span className="appearance-preview-links">PORTFOLIO&nbsp;&nbsp; ABOUT&nbsp;&nbsp; CONTACT</span>
             </div>
@@ -442,6 +457,11 @@ export function SiteAppearancePanel({
               Apply <code>supabase/migrations/011_mobile_hero_image.sql</code> to set a separate mobile homepage image.
             </p>
           ) : null}
+          {!brandAssetsReady && databaseReady ? (
+            <p className="appearance-setup-note">
+              Apply <code>supabase/migrations/012_brand_logo_and_icon.sql</code> to configure the site logo and icon.
+            </p>
+          ) : null}
           {Array.from(new Set(editableAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
             <div className="appearance-image-group" key={group}>
               <p className="eyebrow">{group}</p>
@@ -451,41 +471,47 @@ export function SiteAppearancePanel({
                   .map((slot) => {
                     const isBusy = busyImageId === slot.id;
                     const isJournalSlot = slot.group === "Journal";
+                    const isBrandAsset = slot.group === "Branding";
+                    const hasImage = Boolean(images[slot.id]);
                     return (
                       <article
                         className={`appearance-image-card${isJournalSlot ? " is-natural" : ""}`}
                         key={slot.id}
                       >
                         <div
-                          className="appearance-image-preview"
+                          className={`appearance-image-preview${isBrandAsset ? ` is-brand-${slot.id === "siteLogo" ? "logo" : "icon"}` : ""}`}
                           style={
                             isJournalSlot && journalImageRatios[slot.id]
                               ? { aspectRatio: journalImageRatios[slot.id] }
                               : undefined
                           }
                         >
-                          <Image
-                            alt={`Preview of ${slot.label}`}
-                            className="appearance-preview-image"
-                            fill
-                            onLoad={(event) => {
-                              if (!isJournalSlot) return;
-                              const { naturalWidth, naturalHeight } = event.currentTarget;
-                              if (naturalHeight > 0) {
-                                setJournalImageRatios((current) => ({
-                                  ...current,
-                                  [slot.id]: naturalWidth / naturalHeight,
-                                }));
-                              }
-                            }}
-                            sizes="(max-width: 700px) 100vw, 260px"
-                            src={images[slot.id]}
-                            style={{
-                              objectFit: isJournalSlot ? "contain" : "cover",
-                              objectPosition: isJournalSlot ? "center" : cropPositionStyle(imageCrops[slot.id]),
-                            }}
-                            unoptimized
-                          />
+                          {isBrandAsset && !hasImage ? (
+                            <span className="appearance-brand-placeholder">{SITE_BRAND_MARK}</span>
+                          ) : (
+                            <Image
+                              alt={`Preview of ${slot.label}`}
+                              className="appearance-preview-image"
+                              fill
+                              onLoad={(event) => {
+                                if (!isJournalSlot) return;
+                                const { naturalWidth, naturalHeight } = event.currentTarget;
+                                if (naturalHeight > 0) {
+                                  setJournalImageRatios((current) => ({
+                                    ...current,
+                                    [slot.id]: naturalWidth / naturalHeight,
+                                  }));
+                                }
+                              }}
+                              sizes="(max-width: 700px) 100vw, 260px"
+                              src={images[slot.id]}
+                              style={{
+                                objectFit: isJournalSlot || isBrandAsset ? "contain" : "cover",
+                                objectPosition: isJournalSlot ? "center" : cropPositionStyle(imageCrops[slot.id]),
+                              }}
+                              unoptimized
+                            />
+                          )}
                           {isBusy ? <span className="appearance-image-loading">Saving image…</span> : null}
                         </div>
                         <div className="appearance-image-info">
@@ -493,6 +519,10 @@ export function SiteAppearancePanel({
                           <span>
                             {customImageIds.has(slot.id)
                               ? "CUSTOM IMAGE"
+                              : slot.id === "siteLogo"
+                                ? "SVM WORDMARK"
+                                : slot.id === "siteIcon"
+                                  ? "SVM ICON"
                               : slot.id === "homeHeroMobile"
                                 ? "FOLLOWS DESKTOP"
                                 : "SAMPLE IMAGE"}
@@ -505,7 +535,8 @@ export function SiteAppearancePanel({
                               disabled={
                                 imageActionBusy ||
                                 savingColors ||
-                                (slot.id === "homeHeroMobile" && !mobileHeroImageReady)
+                                (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
+                                (isBrandAsset && !brandAssetsReady)
                               }
                               id={`appearance-file-${slot.id}`}
                               onChange={(event) => void uploadImage(slot.id, event)}
@@ -518,7 +549,7 @@ export function SiteAppearancePanel({
                                 onClick={() => void restoreImage(slot.id)}
                                 type="button"
                               >
-                                Restore sample
+                                {isBrandAsset ? "Remove image" : "Restore sample"}
                               </button>
                             ) : null}
                           </div>
@@ -526,6 +557,12 @@ export function SiteAppearancePanel({
                         {isJournalSlot ? (
                           <p className="appearance-natural-image-note">
                             Full photo · original proportions
+                          </p>
+                        ) : isBrandAsset ? (
+                          <p className="appearance-natural-image-note">
+                            {slot.id === "siteIcon"
+                              ? "A square transparent PNG or WebP works best for browser tabs and bookmarks."
+                              : "A transparent PNG or WebP works best. This logo appears across the site and studio."}
                           </p>
                         ) : (
                           <details className="appearance-crop-editor">

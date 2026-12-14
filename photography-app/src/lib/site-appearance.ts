@@ -67,6 +67,7 @@ export const getSiteAppearanceState = cache(async () => {
       databaseReady: false,
       imageCropSettingsReady: false,
       mobileHeroImageReady: false,
+      brandAssetsReady: false,
       siteName: site.name,
       siteNameDatabaseReady: false,
     };
@@ -74,12 +75,24 @@ export const getSiteAppearanceState = cache(async () => {
 
   const supabase = createClient();
   const appearanceImageColumns = siteAppearanceImageSlots.map((slot) => slot.column).join(", ");
+  const withoutBrandImageColumns = siteAppearanceImageSlots
+    .filter((slot) => (
+      slot.id !== "siteLogo"
+      && slot.id !== "siteIcon"
+    ))
+    .map((slot) => slot.column)
+    .join(", ");
   const legacyAppearanceImageColumns = siteAppearanceImageSlots
-    .filter((slot) => slot.id !== "homeHeroMobile")
+    .filter((slot) => (
+      slot.id !== "homeHeroMobile"
+      && slot.id !== "siteLogo"
+      && slot.id !== "siteIcon"
+    ))
     .map((slot) => slot.column)
     .join(", ");
   const colorColumns = "page_color, surface_color, text_color, accent_color";
   const appearanceColumns = `${appearanceImageColumns}, ${colorColumns}`;
+  const withoutBrandAppearanceColumns = `${withoutBrandImageColumns}, ${colorColumns}`;
   const legacyAppearanceColumns = `${legacyAppearanceImageColumns}, ${colorColumns}`;
   const initialQuery = await supabase
     .from("site_appearance")
@@ -90,27 +103,42 @@ export const getSiteAppearanceState = cache(async () => {
   let error = initialQuery.error;
   let imageCropSettingsReady = true;
   let mobileHeroImageReady = true;
+  let brandAssetsReady = true;
   if (error && (error.code === "42703" || error.code === "PGRST204")) {
-    const fallbackWithCrops = await supabase
+    const fallbackWithoutBrand = await supabase
       .from("site_appearance")
-      .select(`${legacyAppearanceColumns}, image_crops`)
+      .select(`${withoutBrandAppearanceColumns}, image_crops`)
       .eq("id", true)
       .maybeSingle();
-    data = fallbackWithCrops.data as unknown as SiteAppearanceRow | null;
-    error = fallbackWithCrops.error;
-    mobileHeroImageReady = false;
+    data = fallbackWithoutBrand.data as unknown as SiteAppearanceRow | null;
+    error = fallbackWithoutBrand.error;
+    brandAssetsReady = false;
+    if (!error) {
+      console.warn("Site logo and icon settings are unavailable; apply migration 012_brand_logo_and_icon.sql.");
+    }
     if (error && (error.code === "42703" || error.code === "PGRST204")) {
-      console.warn("Image crop settings are unavailable; apply migration 008_image_crop_positions.sql.");
-      const fallbackWithoutCrops = await supabase
+      const fallbackWithoutMobile = await supabase
         .from("site_appearance")
-        .select(legacyAppearanceColumns)
+        .select(`${legacyAppearanceColumns}, image_crops`)
         .eq("id", true)
         .maybeSingle();
-      data = fallbackWithoutCrops.data as unknown as SiteAppearanceRow | null;
-      error = fallbackWithoutCrops.error;
-      imageCropSettingsReady = false;
-    } else if (!error) {
-      console.warn("Mobile homepage hero images are unavailable; apply migration 011_mobile_hero_image.sql.");
+      data = fallbackWithoutMobile.data as unknown as SiteAppearanceRow | null;
+      error = fallbackWithoutMobile.error;
+      mobileHeroImageReady = false;
+      if (!error) {
+        console.warn("Mobile homepage hero images are unavailable; apply migration 011_mobile_hero_image.sql.");
+      }
+      if (error && (error.code === "42703" || error.code === "PGRST204")) {
+        console.warn("Image crop settings are unavailable; apply migration 008_image_crop_positions.sql.");
+        const fallbackWithoutCrops = await supabase
+          .from("site_appearance")
+          .select(legacyAppearanceColumns)
+          .eq("id", true)
+          .maybeSingle();
+        data = fallbackWithoutCrops.data as unknown as SiteAppearanceRow | null;
+        error = fallbackWithoutCrops.error;
+        imageCropSettingsReady = false;
+      }
     }
   }
 
@@ -123,6 +151,7 @@ export const getSiteAppearanceState = cache(async () => {
         databaseReady: false,
         imageCropSettingsReady: false,
         mobileHeroImageReady: false,
+        brandAssetsReady: false,
         siteName: site.name,
         siteNameDatabaseReady: false,
       };
@@ -185,6 +214,7 @@ export const getSiteAppearanceState = cache(async () => {
     databaseReady: true,
     imageCropSettingsReady,
     mobileHeroImageReady,
+    brandAssetsReady,
     ...siteNameState,
   };
 });

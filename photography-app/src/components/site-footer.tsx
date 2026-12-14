@@ -1,13 +1,16 @@
 import { ArrowUpRight } from "lucide-react";
+import { SiteBrandImage } from "@/components/site-brand-image";
 import { SiteLink } from "@/components/site-link";
 import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { filterVisibleSiteLinks, isSiteHrefVisible, type SiteContent } from "@/lib/site-content";
 
 export function SiteFooter({
   siteName,
+  logoSrc,
   content,
 }: {
   siteName: string;
+  logoSrc?: string;
   content: SiteContent;
 }) {
   const visiblePages = content.visibility.pages;
@@ -38,11 +41,15 @@ export function SiteFooter({
             href={content.identity.homeHref}
             aria-label={content.identity.homeAriaLabel.replace("{name}", siteName)}
           >
-            {SITE_BRAND_MARK}<span>®</span>
+            {logoSrc
+              ? <SiteBrandImage className="footer-logo-image" src={logoSrc} />
+              : <>{SITE_BRAND_MARK}<span>®</span></>}
           </SiteLink>
         ) : (
           <span className="footer-mark" aria-label={content.identity.homeAriaLabel.replace("{name}", siteName)}>
-            {SITE_BRAND_MARK}<span>®</span>
+            {logoSrc
+              ? <SiteBrandImage className="footer-logo-image" src={logoSrc} />
+              : <>{SITE_BRAND_MARK}<span>®</span></>}
           </span>
         )}
         <p>{content.identity.footerStatement} {new Date().getFullYear()}</p>

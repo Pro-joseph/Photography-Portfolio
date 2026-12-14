@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { signOut } from "@/app/admin/actions";
+import { SiteBrandImage } from "@/components/site-brand-image";
 import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
@@ -181,11 +182,13 @@ export function AdminDashboard({
   appearanceContent,
   siteContent,
   siteName,
+  brandLogoSrc,
 }: {
   initialGalleries: Gallery[];
   appearanceContent: ReactNode;
   siteContent: ReactNode;
   siteName: string;
+  brandLogoSrc?: string;
 }) {
   const [galleries, setGalleries] = useState(initialGalleries);
   const [selectedId, setSelectedId] = useState(initialGalleries[0]?.id ?? "");
@@ -1281,7 +1284,9 @@ export function AdminDashboard({
       <aside className="admin-panel admin-gallery-sidebar">
         <div className="admin-studio-brand">
           <Link className="wordmark" href="/" aria-label={`${siteName} home`}>
-            <span className="wordmark-name">{SITE_BRAND_MARK}</span>
+            {brandLogoSrc
+              ? <SiteBrandImage className="wordmark-logo-image" src={brandLogoSrc} />
+              : <span className="wordmark-name">{SITE_BRAND_MARK}</span>}
             <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
           </Link>
           <span className="admin-studio-caption">Protected admin studio</span>

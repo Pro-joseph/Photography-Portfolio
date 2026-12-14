@@ -120,6 +120,19 @@ img {
   letter-spacing: 0.19em;
 }
 
+.wordmark-logo-image {
+  width: clamp(100px, 13vw, 170px);
+  height: 48px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.footer-logo-image {
+  width: min(190px, 30vw);
+  height: 48px;
+  object-fit: contain;
+}
+
 .main-nav {
   display: flex;
   align-items: center;
@@ -3179,6 +3192,11 @@ figure {
     font-size: 25px;
   }
 
+  .wordmark-logo-image {
+    width: 118px;
+    height: 42px;
+  }
+
   .menu-toggle {
     display: grid;
     align-self: flex-start;
@@ -6188,6 +6206,13 @@ body:has(.project-page) .text-link:hover {
   font-size: 18px;
 }
 
+.appearance-preview-logo {
+  width: 82px;
+  height: 26px;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .appearance-preview-bar small {
   color: color-mix(in srgb, var(--appearance-preview-text) 65%, transparent);
   font-size: 7px;
@@ -6285,6 +6310,26 @@ body:has(.project-page) .text-link:hover {
   aspect-ratio: 1.45;
   overflow: hidden;
   background: #e8e1d7;
+}
+
+.appearance-image-preview.is-brand-logo {
+  aspect-ratio: 2.8;
+}
+
+.appearance-image-preview.is-brand-icon {
+  width: min(100%, 180px);
+  aspect-ratio: 1;
+}
+
+.appearance-brand-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #302c27;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(28px, 5vw, 48px);
+  letter-spacing: -0.07em;
 }
 
 .appearance-preview-image {
@@ -7143,6 +7188,16 @@ body:has(.project-page) .text-link:hover {
 .admin-studio-brand .wordmark-name {
   max-width: 205px;
   overflow-wrap: anywhere;
+}
+
+.admin-studio-brand .wordmark-logo-image {
+  width: 150px;
+  height: 42px;
+}
+
+.admin-login-card .wordmark-logo-image {
+  width: 180px;
+  height: 54px;
 }
 
 .admin-gallery-sidebar .admin-gallery-row {

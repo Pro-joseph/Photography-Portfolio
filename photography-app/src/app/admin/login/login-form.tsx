@@ -3,15 +3,26 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type LoginState } from "@/app/admin/actions";
+import { SiteBrandImage } from "@/components/site-brand-image";
 import { SITE_BRAND_MARK } from "@/lib/site-brand";
 
-export function LoginForm({ configured, siteName }: { configured: boolean; siteName: string }) {
+export function LoginForm({
+  configured,
+  logoSrc,
+  siteName,
+}: {
+  configured: boolean;
+  logoSrc?: string;
+  siteName: string;
+}) {
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, { error: null });
   return (
     <main className="admin-login">
       <section className="admin-login-card">
         <Link className="wordmark" href="/" aria-label={`${siteName} home`}>
-          <span className="wordmark-name">{SITE_BRAND_MARK}</span>
+          {logoSrc
+            ? <SiteBrandImage className="wordmark-logo-image" src={logoSrc} />
+            : <span className="wordmark-name">{SITE_BRAND_MARK}</span>}
           <span className="wordmark-note">STUDIO · PHOTOGRAPHY</span>
         </Link>
         <p className="eyebrow" style={{ marginTop: 40 }}>A little room behind the scenes</p>

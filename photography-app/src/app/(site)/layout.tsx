@@ -26,11 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [{ colors }, siteName, content] = await Promise.all([
+  const [appearance, siteName, content] = await Promise.all([
     getSiteAppearance(),
     getSiteName(),
     getSiteContent(),
   ]);
+  const { colors } = appearance;
   const themeStyle = {
     "--site-page-color": colors.page,
     "--site-surface-color": colors.surface,
@@ -66,10 +67,17 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
             wordmarkNote: content.identity.wordmarkNote,
           }}
           siteName={siteName}
+          logoSrc={appearance.images.siteLogo || undefined}
         />
       ) : null}
       {children}
-      {content.visibility.footer ? <SiteFooter content={content} siteName={siteName} /> : null}
+      {content.visibility.footer ? (
+        <SiteFooter
+          content={content}
+          logoSrc={appearance.images.siteLogo || undefined}
+          siteName={siteName}
+        />
+      ) : null}
     </div>
   );
 }

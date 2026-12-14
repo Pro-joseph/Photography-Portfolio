@@ -1,6 +1,8 @@
 import { CENTER_CROP_POSITION, type CropPosition } from "@/lib/image-crop";
 
 export const siteAppearanceImageSlots = [
+  { id: "siteLogo", label: "Site logo", group: "Branding", column: "site_logo_path" },
+  { id: "siteIcon", label: "Site icon", group: "Branding", column: "site_icon_path" },
   { id: "homeHero", label: "Homepage hero", group: "Homepage", column: "hero_image_path" },
   { id: "homeHeroMobile", label: "Homepage hero · mobile", group: "Homepage", column: "hero_mobile_image_path" },
   { id: "homeServices", label: "Homepage services image", group: "Homepage", column: "home_services_image_path" },
@@ -34,6 +36,8 @@ export type SiteAppearance = {
 
 export const DEFAULT_SITE_APPEARANCE: SiteAppearance = {
   images: {
+    siteLogo: "",
+    siteIcon: "",
     homeHero:
       "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=88",
     homeHeroMobile:
@@ -62,6 +66,8 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearance = {
       "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1300&q=85",
   },
   imageCrops: {
+    siteLogo: CENTER_CROP_POSITION,
+    siteIcon: CENTER_CROP_POSITION,
     homeHero: CENTER_CROP_POSITION,
     homeHeroMobile: CENTER_CROP_POSITION,
     homeServices: CENTER_CROP_POSITION,
