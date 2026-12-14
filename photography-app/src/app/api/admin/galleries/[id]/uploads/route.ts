@@ -79,25 +79,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     input.data.originalContentType,
     input.data.imageId,
   );
-  const [originalUpload, optimizedUpload] = await Promise.all([
-    supabase.storage
-      .from("portfolio-originals")
-      .createSignedUploadUrl(paths.originalPath, { upsert: true }),
-    supabase.storage
-      .from("portfolio-public")
-      .createSignedUploadUrl(paths.publicPath, { upsert: true }),
-  ]);
-  if (originalUpload.error || optimizedUpload.error) {
-    console.error(
-      "Could not create signed gallery upload URLs.",
-      originalUpload.error ?? optimizedUpload.error,
-    );
-    return NextResponse.json(
-      { error: "Could not prepare secure upload access. Check the Supabase storage policies." },
-      { status: 500 },
-    );
-  }
-
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!projectUrl) {
     return NextResponse.json({ error: "Studio storage is not configured." }, { status: 503 });
@@ -108,13 +89,11 @@ export async function POST(request: Request, { params }: RouteContext) {
     original: {
       bucket: "portfolio-originals",
       path: paths.originalPath,
-      token: originalUpload.data.token,
       contentType: input.data.originalContentType,
     },
     optimized: {
       bucket: "portfolio-public",
       path: paths.publicPath,
-      token: optimizedUpload.data.token,
       contentType: "image/webp",
     },
   });

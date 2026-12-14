@@ -1,23 +1,34 @@
 "use client";
 
+import { createBrowserClient } from "@supabase/ssr";
 import { Upload } from "tus-js-client";
 
-export type SignedStorageUpload = {
+export type StorageUploadTarget = {
   bucket: "portfolio-originals" | "portfolio-public";
   path: string;
-  token: string;
   contentType: string;
 };
 
-export function uploadSignedStorageFile(
+export async function uploadStorageFile(
   endpoint: string,
-  upload: SignedStorageUpload,
+  upload: StorageUploadTarget,
   file: File,
   onProgress: (bytesUploaded: number) => void,
 ): Promise<void> {
+  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!apiKey) {
-    return Promise.reject(new Error("Supabase is not configured for image uploads."));
+  if (!projectUrl || !apiKey) {
+    throw new Error("Supabase is not configured for image uploads.");
+  }
+
+  const supabase = createBrowserClient(projectUrl, apiKey);
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error) {
+    console.error("Could not read the studio session for image uploads.", error);
+    throw new Error("Could not verify the studio session. Sign in again and retry.");
+  }
+  if (!session) {
+    throw new Error("Your studio session has expired. Sign in again and retry.");
   }
 
   return new Promise((resolve, reject) => {
@@ -25,7 +36,8 @@ export function uploadSignedStorageFile(
       endpoint,
       headers: {
         apikey: apiKey,
-        "x-signature": upload.token,
+        authorization: `Bearer ${session.access_token}`,
+        "x-upsert": "true",
       },
       metadata: {
         bucketName: upload.bucket,

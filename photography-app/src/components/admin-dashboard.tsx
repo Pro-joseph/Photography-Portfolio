@@ -35,8 +35,8 @@ import { SITE_BRAND_MARK } from "@/lib/site-brand";
 import { createPreviewThumbnail, optimizeImage } from "@/lib/optimize-image";
 import { cropPositionStyle, type CropPosition } from "@/lib/image-crop";
 import {
-  uploadSignedStorageFile,
-  type SignedStorageUpload,
+  uploadStorageFile,
+  type StorageUploadTarget,
 } from "@/lib/supabase/tus-upload";
 import {
   MAX_IMAGE_DIMENSION,
@@ -111,8 +111,8 @@ type ApiResult = {
   pending?: number;
   cleaned?: number;
   endpoint?: string;
-  original?: SignedStorageUpload;
-  optimized?: SignedStorageUpload;
+  original?: StorageUploadTarget;
+  optimized?: StorageUploadTarget;
 };
 
 const galleryCategories = [
@@ -606,7 +606,7 @@ export function AdminDashboard({
               ),
             );
           };
-          await uploadSignedStorageFile(
+          await uploadStorageFile(
             ticket.endpoint,
             ticket.original,
             currentMetadata.file,
@@ -617,7 +617,7 @@ export function AdminDashboard({
           );
           originalBytesUploaded = currentMetadata.file.size;
           updateUploadProgress();
-          await uploadSignedStorageFile(
+          await uploadStorageFile(
             ticket.endpoint,
             ticket.optimized,
             optimized,
@@ -1021,7 +1021,7 @@ export function AdminDashboard({
         const uploadedBytes = originalBytesUploaded + optimizedBytesUploaded;
         setReplacementProgress(45 + Math.round((uploadedBytes / totalBytes) * 45));
       };
-      await uploadSignedStorageFile(
+      await uploadStorageFile(
         ticket.endpoint,
         ticket.original,
         file,
@@ -1032,7 +1032,7 @@ export function AdminDashboard({
       );
       originalBytesUploaded = file.size;
       updateUploadProgress();
-      await uploadSignedStorageFile(
+      await uploadStorageFile(
         ticket.endpoint,
         ticket.optimized,
         optimized,
