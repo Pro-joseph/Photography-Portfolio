@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, Upload, X } from "lucide-react";
 import { useState } from "react";
 import {
   DEFAULT_SITE_CONTENT,
@@ -25,6 +26,7 @@ type Props = {
 type ContentSection = {
   id: string;
   label: string;
+  group: "Site Chrome" | "Pages" | "Components";
   path: string[];
 };
 
@@ -74,7 +76,7 @@ function JournalStoryImageField({
         method: "POST",
         body: formData,
       });
-      const result = await response.json().catch(() => ({})) as {
+      const result = (await response.json().catch(() => ({}))) as {
         error?: string;
         path?: string;
         url?: string;
@@ -96,54 +98,72 @@ function JournalStoryImageField({
   }
 
   return (
-    <div className="site-content-field site-content-story-image-field">
-      <span>{path[2] === "principles" ? "Principle cover" : "Story photograph"}</span>
-      {previewUrl ? (
-        <Image
-          alt=""
-          className="site-content-story-image-preview"
-          height={240}
-          src={previewUrl}
-          width={360}
-        />
-      ) : (
-        <p>{path[2] === "principles"
-          ? "Upload a cover photograph for this principle."
-          : "Upload an individual photograph for this story."}</p>
-      )}
-      <label className="site-content-story-image-upload">
-        <span>{uploading ? "Uploading…" : value ? "Replace photograph" : "Choose photograph"}</span>
-        <input
-          accept="image/jpeg,image/png,image/webp,image/avif"
-          disabled={disabled || uploading}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void uploadImage(file);
-          }}
-          type="file"
-        />
-      </label>
-      {error ? <small role="alert">{error}</small> : null}
+    <div className="studio-field is-full content-story-image-field">
+      <label>{path[2] === "principles" ? "Principle cover" : "Story photograph"}</label>
+      <div className="content-story-image-row">
+        {previewUrl ? (
+          <Image
+            alt=""
+            className="content-story-image-preview"
+            height={160}
+            src={previewUrl}
+            width={240}
+          />
+        ) : (
+          <div className="content-story-image-placeholder">
+            {path[2] === "principles"
+              ? "No custom cover uploaded"
+              : "No photograph uploaded"}
+          </div>
+        )}
+        <div className="content-story-image-controls">
+          <label className="studio-btn studio-btn-secondary studio-btn-sm studio-file-btn">
+            <Upload aria-hidden="true" size={13} />
+            {uploading ? "Uploading…" : value ? "Replace photograph" : "Choose photograph"}
+            <input
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              disabled={disabled || uploading}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void uploadImage(file);
+              }}
+              type="file"
+            />
+          </label>
+          <small>
+            {path[2] === "principles"
+              ? "Optimized to WebP on upload."
+              : "Individual photograph displayed inside this principle story."}
+          </small>
+        </div>
+      </div>
+      {error ? (
+        <p className="studio-field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 const sections: ContentSection[] = [
-  { id: "identity", label: "Identity", path: ["identity"] },
-  { id: "navigation", label: "Header menu", path: ["navigation"] },
-  { id: "footer", label: "Footer", path: ["footer"] },
-  { id: "visibility", label: "Visibility", path: ["visibility"] },
-  { id: "home", label: "Homepage", path: ["pages", "home"] },
-  { id: "about", label: "About", path: ["pages", "about"] },
-  { id: "services", label: "Services", path: ["pages", "services"] },
-  { id: "journal", label: "Journal", path: ["pages", "journal"] },
-  { id: "portfolio", label: "Portfolio", path: ["pages", "portfolio"] },
-  { id: "project", label: "Gallery stories", path: ["pages", "project"] },
-  { id: "contact", label: "Contact", path: ["pages", "contact"] },
-  { id: "privacy", label: "Privacy", path: ["pages", "privacy"] },
-  { id: "viewer", label: "Photo viewer", path: ["viewer"] },
+  { id: "identity", label: "Identity", group: "Site Chrome", path: ["identity"] },
+  { id: "navigation", label: "Header menu", group: "Site Chrome", path: ["navigation"] },
+  { id: "footer", label: "Footer", group: "Site Chrome", path: ["footer"] },
+  { id: "visibility", label: "Visibility", group: "Site Chrome", path: ["visibility"] },
+  { id: "home", label: "Homepage", group: "Pages", path: ["pages", "home"] },
+  { id: "about", label: "About", group: "Pages", path: ["pages", "about"] },
+  { id: "services", label: "Services", group: "Pages", path: ["pages", "services"] },
+  { id: "journal", label: "Journal", group: "Pages", path: ["pages", "journal"] },
+  { id: "portfolio", label: "Portfolio", group: "Pages", path: ["pages", "portfolio"] },
+  { id: "project", label: "Gallery stories", group: "Pages", path: ["pages", "project"] },
+  { id: "contact", label: "Contact", group: "Pages", path: ["pages", "contact"] },
+  { id: "privacy", label: "Privacy", group: "Pages", path: ["pages", "privacy"] },
+  { id: "viewer", label: "Photo viewer", group: "Components", path: ["viewer"] },
 ];
+
+const sectionGroups: ContentSection["group"][] = ["Site Chrome", "Pages", "Components"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -183,7 +203,21 @@ function humanize(value: string) {
 }
 
 function isLongText(key: string, value: string) {
-  return value.length > 110 || /(body|description|intro|paragraph|placeholder|message|statement|text)$/i.test(key);
+  return (
+    value.length > 110 ||
+    /(body|description|intro|paragraph|placeholder|message|statement|text)$/i.test(key)
+  );
+}
+
+function itemSummaryTitle(item: unknown, fallback: string): string {
+  if (!isRecord(item)) return fallback;
+  for (const key of ["title", "label", "name", "heading", "eyebrow", "value"]) {
+    const candidate = item[key];
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return fallback;
 }
 
 function EditorField({
@@ -196,6 +230,7 @@ function EditorField({
   databaseReady,
   principles,
   journalStories,
+  depth = 0,
 }: {
   fieldKey: string;
   path: string[];
@@ -206,16 +241,18 @@ function EditorField({
   databaseReady: boolean;
   principles: PrincipleOption[];
   journalStories: Array<{ principleId: string }>;
+  depth?: number;
 }) {
-  const isPrincipleRecord = path[0] === "pages" && path[1] === "journal" && path[2] === "principles";
+  const isPrincipleRecord =
+    path[0] === "pages" && path[1] === "journal" && path[2] === "principles";
   if (isPrincipleRecord && (fieldKey === "id" || fieldKey === "fallbackImageId")) return null;
 
   if (
-    fieldKey === "imagePath"
-    && typeof value === "string"
-    && path[0] === "pages"
-    && path[1] === "journal"
-    && (path[2] === "stories" || path[2] === "principles")
+    fieldKey === "imagePath" &&
+    typeof value === "string" &&
+    path[0] === "pages" &&
+    path[1] === "journal" &&
+    (path[2] === "stories" || path[2] === "principles")
   ) {
     return (
       <JournalStoryImageField
@@ -232,21 +269,20 @@ function EditorField({
   if (fieldKey === "principleId" && typeof value === "string") {
     if (path[0] === "pages" && path[1] === "journal" && path[2] === "stories") {
       return (
-        <label className="site-content-field">
-          <span>Principle</span>
-          <select
-            onChange={(event) => onChange(path, event.target.value)}
-            value={value}
-          >
+        <div className="studio-field">
+          <label>Principle</label>
+          <select onChange={(event) => onChange(path, event.target.value)} value={value}>
             {principles.map((principle) => (
-                <option key={principle.id} value={principle.id}>{principle.title}</option>
-              ))}
+              <option key={principle.id} value={principle.id}>
+                {principle.title}
+              </option>
+            ))}
           </select>
-        </label>
+        </div>
       );
     }
     return (
-      <div className="site-content-fixed-field">
+      <div className="content-fixed-field">
         <span>Image slot</span>
         <code>{humanize(value)}</code>
       </div>
@@ -255,7 +291,7 @@ function EditorField({
 
   if (fieldKey === "imageId" && typeof value === "string") {
     return (
-      <div className="site-content-fixed-field">
+      <div className="content-fixed-field">
         <span>Image slot</span>
         <code>{humanize(value)}</code>
       </div>
@@ -264,7 +300,7 @@ function EditorField({
 
   if (typeof value === "boolean") {
     return (
-      <label className="site-content-visibility-toggle">
+      <label className="studio-toggle content-visibility-toggle">
         <input
           checked={value}
           onChange={(event) => onChange(path, event.target.checked)}
@@ -280,8 +316,8 @@ function EditorField({
     const useTextarea = !isHref && isLongText(fieldKey, value);
     const label = fieldKey === "href" ? "Destination" : humanize(fieldKey);
     return (
-      <label className="site-content-field">
-        <span>{label}</span>
+      <div className={`studio-field${useTextarea ? " is-full" : ""}`}>
+        <label>{label}</label>
         {useTextarea ? (
           <textarea
             onChange={(event) => onChange(path, event.target.value)}
@@ -297,100 +333,131 @@ function EditorField({
           />
         )}
         {isHref ? (
-          <small>Use an internal path, #anchor, https://, mailto: or tel: link.</small>
+          <small>Use an internal path, #anchor, https://, mailto:, or tel: link.</small>
         ) : null}
         {fieldKey === "email" ? (
-          <small>This controls public mail links; enquiry delivery still uses the CONTACT_EMAIL environment variable.</small>
+          <small>
+            Controls public mail links; enquiry delivery still uses the CONTACT_EMAIL environment
+            variable.
+          </small>
         ) : null}
-      </label>
+      </div>
     );
   }
 
   if (Array.isArray(value)) {
     const canManageLinks = fieldKey === "links";
     const canManageStories = path.join(".") === "pages.journal.stories";
+    const isPrinciples = path.join(".") === "pages.journal.principles";
+    const canManageArray = canManageLinks || canManageStories || isPrinciples;
     const maxLinks = path[0] === "navigation" ? 10 : 12;
+
     return (
-      <fieldset className="site-content-array">
-        <legend>{humanize(fieldKey)}</legend>
-        <div className="site-content-array-items">
+      <div className="content-section-block is-full">
+        <div className="content-array-header">
+          <h4>{humanize(fieldKey)}</h4>
+          <span>{value.length} {value.length === 1 ? "item" : "items"}</span>
+        </div>
+
+        <div className="content-array-list">
           {value.map((item, index) => {
             const itemPath = [...path, String(index)];
+            const title = itemSummaryTitle(item, `Item ${index + 1}`);
+            const lockedPrinciple =
+              isPrinciples &&
+              journalStories.some((story) => isRecord(item) && story.principleId === item.id);
+
             return (
-              <fieldset className="site-content-array-item" key={`${path.join(".")}-${index}`}>
-                <legend>
-                  {humanize(fieldKey)} {String(index + 1).padStart(2, "0")}
-                </legend>
-                <EditorField
-                  fieldKey={`item ${index + 1}`}
-                  databaseReady={databaseReady}
-                  imageUrls={imageUrls}
-                  journalStories={journalStories}
-                  onChange={onChange}
-                  onImageUploaded={onImageUploaded}
-                  path={itemPath}
-                  principles={principles}
-                  value={item}
-                />
-                {canManageLinks || canManageStories || path.join(".") === "pages.journal.principles" ? (
-                  <div className="site-content-item-actions">
-                    <button
-                      disabled={index === 0}
-                      onClick={() => {
-                        const next = [...value];
-                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                        onChange(path, next);
-                      }}
-                      type="button"
-                    >
-                      Move up
-                    </button>
-                    <button
-                      disabled={index === value.length - 1}
-                      onClick={() => {
-                        const next = [...value];
-                        [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                        onChange(path, next);
-                      }}
-                      type="button"
-                    >
-                      Move down
-                    </button>
-                    <button
-                      disabled={
-                        value.length <= 1
-                        || (
-                          path.join(".") === "pages.journal.principles"
-                          && journalStories.some((story) => (
-                            isRecord(item) && story.principleId === item.id
-                          ))
-                        )
-                      }
-                      onClick={() => onChange(path, value.filter((_, itemIndex) => itemIndex !== index))}
-                      type="button"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : null}
-                {path.join(".") === "pages.journal.principles"
-                && isRecord(item)
-                && journalStories.some((story) => story.principleId === item.id) ? (
-                  <small>Move this principle&apos;s stories elsewhere before removing it.</small>
-                ) : null}
-              </fieldset>
+              <details
+                className="content-array-card"
+                key={`${path.join(".")}-${index}`}
+                open={value.length <= 3}
+              >
+                <summary className="content-array-summary">
+                  <span className="content-array-index">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="content-array-title">{title}</span>
+                  <ChevronDown aria-hidden="true" className="content-array-chevron" size={16} />
+                </summary>
+
+                <div className="content-array-body">
+                  <EditorField
+                    databaseReady={databaseReady}
+                    depth={depth + 1}
+                    fieldKey={`item ${index + 1}`}
+                    imageUrls={imageUrls}
+                    journalStories={journalStories}
+                    onChange={onChange}
+                    onImageUploaded={onImageUploaded}
+                    path={itemPath}
+                    principles={principles}
+                    value={item}
+                  />
+
+                  {canManageArray ? (
+                    <div className="content-array-actions">
+                      <button
+                        className="studio-btn studio-btn-ghost studio-btn-sm"
+                        disabled={index === 0}
+                        onClick={() => {
+                          const next = [...value];
+                          [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                          onChange(path, next);
+                        }}
+                        type="button"
+                      >
+                        <ArrowUp aria-hidden="true" size={13} />
+                        Up
+                      </button>
+                      <button
+                        className="studio-btn studio-btn-ghost studio-btn-sm"
+                        disabled={index === value.length - 1}
+                        onClick={() => {
+                          const next = [...value];
+                          [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                          onChange(path, next);
+                        }}
+                        type="button"
+                      >
+                        <ArrowDown aria-hidden="true" size={13} />
+                        Down
+                      </button>
+                      <button
+                        className="studio-btn studio-btn-ghost studio-btn-sm is-danger"
+                        disabled={value.length <= 1 || lockedPrinciple}
+                        onClick={() =>
+                          onChange(
+                            path,
+                            value.filter((_, itemIndex) => itemIndex !== index),
+                          )
+                        }
+                        type="button"
+                      >
+                        <Trash2 aria-hidden="true" size={13} />
+                        Remove
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {lockedPrinciple ? (
+                    <small className="content-helper-note">
+                      Move this principle&apos;s stories elsewhere before removing it.
+                    </small>
+                  ) : null}
+                </div>
+              </details>
             );
           })}
         </div>
-        {canManageLinks || canManageStories || path.join(".") === "pages.journal.principles" ? (
+
+        {canManageArray ? (
           <button
-            className="site-content-add-link"
+            className="studio-btn studio-btn-secondary studio-btn-sm content-add-btn"
             disabled={
-              (canManageStories && (value.length >= 30 || principles.length === 0))
-              || (canManageLinks && value.length >= maxLinks)
+              (canManageStories && (value.length >= 30 || principles.length === 0)) ||
+              (canManageLinks && value.length >= maxLinks)
             }
             onClick={() => {
-              const nextItem = path.join(".") === "pages.journal.principles"
+              const nextItem = isPrinciples
                 ? {
                     id: `principle-${crypto.randomUUID()}`,
                     title: "A new principle",
@@ -413,29 +480,89 @@ function EditorField({
             }}
             type="button"
           >
-            {path.join(".") === "pages.journal.principles"
-              ? "+ Add principle"
+            <Plus aria-hidden="true" size={14} />
+            {isPrinciples
+              ? "Add principle"
               : canManageStories
-                ? "+ Add story"
-                : "+ Add link"}
+                ? "Add story"
+                : "Add link"}
           </button>
         ) : null}
+
         {canManageStories && principles.length === 0 ? (
-          <small>Add a principle before creating journal stories.</small>
+          <small className="content-helper-note">
+            Add a principle before creating journal stories.
+          </small>
         ) : null}
-      </fieldset>
+      </div>
     );
   }
 
   if (isRecord(value)) {
+    const entries = Object.entries(value);
+    const primitiveEntries = entries.filter(([, child]) => !isRecord(child) && !Array.isArray(child));
+    const nestedEntries = entries.filter(([, child]) => isRecord(child) || Array.isArray(child));
+
+    // Top-level section container renders cleanly without outer border box
+    if (depth === 0) {
+      return (
+        <div className="content-root-stack">
+          {primitiveEntries.length > 0 ? (
+            <section className="studio-card studio-card-padded">
+              <h3 className="content-group-heading">General</h3>
+              <div className="studio-form-grid">
+                {primitiveEntries.map(([key, child]) => (
+                  <EditorField
+                    databaseReady={databaseReady}
+                    depth={depth + 1}
+                    fieldKey={key}
+                    imageUrls={imageUrls}
+                    journalStories={journalStories}
+                    key={key}
+                    onChange={onChange}
+                    onImageUploaded={onImageUploaded}
+                    path={[...path, key]}
+                    principles={principles}
+                    value={child}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {nestedEntries.map(([key, child]) => (
+            <section className="studio-card studio-card-padded" key={key}>
+              <h3 className="content-group-heading">{humanize(key)}</h3>
+              <EditorField
+                databaseReady={databaseReady}
+                depth={depth + 1}
+                fieldKey={key}
+                imageUrls={imageUrls}
+                journalStories={journalStories}
+                onChange={onChange}
+                onImageUploaded={onImageUploaded}
+                path={[...path, key]}
+                principles={principles}
+                value={child}
+              />
+            </section>
+          ))}
+        </div>
+      );
+    }
+
+    // Nested object inside a card or array item: render flat sub-group instead of nested boxes
     return (
-      <fieldset className="site-content-object">
-        <legend>{humanize(fieldKey)}</legend>
-        <div className="site-content-fields">
-          {Object.entries(value).map(([key, child]) => (
+      <div className="content-sub-group is-full">
+        {depth > 1 && !fieldKey.startsWith("item ") ? (
+          <h4 className="content-subgroup-heading">{humanize(fieldKey)}</h4>
+        ) : null}
+        <div className="studio-form-grid">
+          {entries.map(([key, child]) => (
             <EditorField
-              fieldKey={key}
               databaseReady={databaseReady}
+              depth={depth + 1}
+              fieldKey={key}
               imageUrls={imageUrls}
               journalStories={journalStories}
               key={key}
@@ -447,7 +574,7 @@ function EditorField({
             />
           ))}
         </div>
-      </fieldset>
+      </div>
     );
   }
 
@@ -471,19 +598,19 @@ export function SiteContentPanel({
   const sectionValue = readPath(draft, activeSection.path);
   const rawPrinciples = readPath(draft, ["pages", "journal", "principles"]);
   const principles: Array<Pick<JournalPrinciple, "id" | "title">> = Array.isArray(rawPrinciples)
-    ? rawPrinciples.flatMap((item) => (
-      isRecord(item) && typeof item.id === "string" && typeof item.title === "string"
-        ? [{ id: item.id, title: item.title }]
-        : []
-    ))
+    ? rawPrinciples.flatMap((item) =>
+        isRecord(item) && typeof item.id === "string" && typeof item.title === "string"
+          ? [{ id: item.id, title: item.title }]
+          : [],
+      )
     : [];
   const rawStories = readPath(draft, ["pages", "journal", "stories"]);
   const journalStories: Array<{ principleId: string }> = Array.isArray(rawStories)
-    ? rawStories.flatMap((item) => (
-      isRecord(item) && typeof item.principleId === "string"
-        ? [{ principleId: item.principleId }]
-        : []
-    ))
+    ? rawStories.flatMap((item) =>
+        isRecord(item) && typeof item.principleId === "string"
+          ? [{ principleId: item.principleId }]
+          : [],
+      )
     : [];
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedContent);
 
@@ -513,7 +640,7 @@ export function SiteContentPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      const result = await response.json().catch(() => ({})) as {
+      const result = (await response.json().catch(() => ({}))) as {
         error?: string;
         saved?: boolean;
         warning?: string;
@@ -539,91 +666,126 @@ export function SiteContentPanel({
   }
 
   return (
-    <section className="admin-panel site-appearance-panel site-content-panel" aria-labelledby="site-content-heading">
-      <header className="admin-panel-header">
-        <h2 id="site-content-heading">Site content</h2>
-        <span>WORDS · LINKS · MENUS</span>
-      </header>
-      <div className="admin-panel-content">
-        <p className="appearance-intro">
-          Edit public-site copy, links, and visibility. Gallery titles and descriptions remain in each gallery&apos;s editor.
-        </p>
-        {!contentDatabaseReady ? (
-          <p className="appearance-setup-note">
-            Apply <code>supabase/migrations/009_site_content.sql</code> in Supabase before publishing content changes.
-          </p>
-        ) : null}
-        <div className="site-content-toolbar">
-          <nav aria-label="Content sections" className="site-content-section-nav">
-            {sections.map((section) => (
-              <button
-                aria-pressed={activeSectionId === section.id}
-                className={activeSectionId === section.id ? "is-current" : ""}
-                key={section.id}
-                onClick={() => {
-                  setActiveSectionId(section.id);
-                  setMessage(null);
-                }}
-                type="button"
-              >
-                {section.label}
-              </button>
-            ))}
-          </nav>
-          <div className="site-content-actions">
-            <button
-              className="text-button"
-              disabled={saving}
-              onClick={() => {
-                setDraft(DEFAULT_SITE_CONTENT);
-                setMessage({ error: false, text: "Default content loaded. Save to publish it." });
-              }}
-              type="button"
-            >
-              Restore defaults
-            </button>
-            <button
-              className="admin-button"
-              disabled={!contentDatabaseReady || !hasChanges || saving}
-              onClick={() => void saveContent()}
-              type="button"
-            >
-              {saving ? "Publishing…" : "Publish changes"}
-            </button>
+    <div className="studio-section-page">
+      <header className="studio-stage-header">
+        <div className="studio-stage-title">
+          <div className="studio-stage-eyebrow">
+            <span>Site content</span>
           </div>
+          <h1>Copy, menus &amp; visibility</h1>
+          <p className="studio-subtitle">
+            Edit public-site copy, navigation links, page visibility, and Journal stories.
+          </p>
         </div>
-        {sectionValue !== undefined ? (
-          <div className="site-content-editor">
+        <div className="studio-stage-actions">
+          {hasChanges ? <span className="studio-badge is-dirty">Unsaved changes</span> : null}
+          <button
+            className="studio-btn studio-btn-ghost"
+            disabled={saving}
+            onClick={() => {
+              setDraft(DEFAULT_SITE_CONTENT);
+              setMessage({ error: false, text: "Default content loaded. Publish changes to apply." });
+            }}
+            type="button"
+          >
+            Restore defaults
+          </button>
+          <button
+            className="studio-btn studio-btn-primary"
+            disabled={!contentDatabaseReady || !hasChanges || saving}
+            onClick={() => void saveContent()}
+            type="button"
+          >
+            {saving ? "Publishing…" : "Publish changes"}
+          </button>
+        </div>
+      </header>
+
+      {!contentDatabaseReady ? (
+        <div className="studio-alert is-warning">
+          <span>
+            Apply <code>supabase/migrations/009_site_content.sql</code> in Supabase before publishing
+            content changes.
+          </span>
+        </div>
+      ) : null}
+
+      {message ? (
+        <div
+          className={`studio-alert${message.error ? " is-error" : " is-success"}`}
+          role={message.error ? "alert" : "status"}
+        >
+          <span>{message.text}</span>
+          <button
+            aria-label="Dismiss message"
+            className="studio-icon-btn"
+            onClick={() => setMessage(null)}
+            type="button"
+          >
+            <X aria-hidden="true" size={14} />
+          </button>
+        </div>
+      ) : null}
+
+      <div className="content-workspace-split">
+        <nav aria-label="Content sections" className="content-nav-rail">
+          {sectionGroups.map((group) => (
+            <div className="content-nav-group" key={group}>
+              <span className="content-nav-group-label">{group}</span>
+              <div className="content-nav-items">
+                {sections
+                  .filter((section) => section.group === group)
+                  .map((section) => (
+                    <button
+                      aria-pressed={activeSectionId === section.id}
+                      className={`content-nav-item${activeSectionId === section.id ? " is-active" : ""}`}
+                      key={section.id}
+                      onClick={() => {
+                        setActiveSectionId(section.id);
+                        setMessage(null);
+                      }}
+                      type="button"
+                    >
+                      {section.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="content-editor-stage">
+          <div className="content-editor-header">
+            <span className="eyebrow">{activeSection.group}</span>
+            <h2>{activeSection.label}</h2>
             {activeSectionId === "visibility" ? (
-              <p className="appearance-intro">
-                Turn off a page to make its URL unavailable and remove its header/footer links, or hide individual sections while keeping the page available.
+              <p className="studio-subtitle">
+                Turn off a page to make its URL unavailable and remove its header/footer links, or
+                hide individual sections while keeping the page live.
               </p>
             ) : null}
+          </div>
+
+          {sectionValue !== undefined ? (
             <EditorField
               databaseReady={contentDatabaseReady}
               fieldKey={activeSection.label}
               imageUrls={storyImageUrls}
               journalStories={journalStories}
               onChange={updateContent}
-              onImageUploaded={(path, url) => setStoryImageUrls((current) => ({
-                ...current,
-                [path]: url,
-              }))}
+              onImageUploaded={(path, url) =>
+                setStoryImageUrls((current) => ({
+                  ...current,
+                  [path]: url,
+                }))
+              }
               path={activeSection.path}
               principles={principles}
               value={sectionValue}
             />
-          </div>
-        ) : null}
-        {message ? (
-          <p
-            className={`admin-message${message.error ? " is-error" : ""}`}
-            role={message.error ? "alert" : "status"}
-          >
-            {message.text}
-          </p>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </section>
+    </div>
   );
 }

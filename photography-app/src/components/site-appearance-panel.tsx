@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { SlidersHorizontal, Upload, X } from "lucide-react";
 import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
 import {
   DEFAULT_SITE_APPEARANCE,
@@ -38,20 +39,25 @@ type ApiResult = {
   imageCrop?: CropPosition & { imageId: SiteAppearanceImageId };
 };
 type Message = { error: boolean; text: string };
+type AppearanceTab = "brand" | "palette" | "photographs";
 
 const editableAppearanceImageSlots: Array<(typeof siteAppearanceImageSlots)[number]> =
   siteAppearanceImageSlots.filter((slot) => slot.group !== "Journal");
 
-const colorFields: { id: keyof SiteAppearanceColors; label: string }[] = [
-  { id: "page", label: "Page background" },
-  { id: "surface", label: "Section surface" },
-  { id: "text", label: "Main text" },
-  { id: "accent", label: "Accent" },
+const brandSlots = editableAppearanceImageSlots.filter((slot) => slot.group === "Branding");
+const photoSlots = editableAppearanceImageSlots.filter((slot) => slot.group !== "Branding");
+const photoGroups = Array.from(new Set(photoSlots.map((slot) => slot.group)));
+
+const colorFields: { id: keyof SiteAppearanceColors; label: string; hint: string }[] = [
+  { id: "page", label: "Page background", hint: "Primary canvas behind pages" },
+  { id: "surface", label: "Section surface", hint: "Cards, alternating bands" },
+  { id: "text", label: "Main text", hint: "Headings and body copy" },
+  { id: "accent", label: "Accent", hint: "Highlights, borders, CTAs" },
 ];
 
 async function readResult(response: Response): Promise<ApiResult> {
   try {
-    return await response.json() as ApiResult;
+    return (await response.json()) as ApiResult;
   } catch {
     return {};
   }
@@ -68,12 +74,11 @@ export function SiteAppearancePanel({
   brandAssetsReady,
 }: Props) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AppearanceTab>("brand");
+  const [photoFilter, setPhotoFilter] = useState<string>("All");
   const [siteName, setSiteName] = useState(initialSiteName);
   const [savedSiteName, setSavedSiteName] = useState(initialSiteName);
   const [images, setImages] = useState(initialAppearance.images);
-  const [journalImageRatios, setJournalImageRatios] = useState<
-    Partial<Record<SiteAppearanceImageId, number>>
-  >({});
   const [imageCrops, setImageCrops] = useState(initialAppearance.imageCrops);
   const [savedImageCrops, setSavedImageCrops] = useState(initialAppearance.imageCrops);
   const [customImageIds, setCustomImageIds] = useState<Set<SiteAppearanceImageId>>(
@@ -83,6 +88,7 @@ export function SiteAppearancePanel({
   const [savedColors, setSavedColors] = useState(initialAppearance.colors);
   const [busyImageId, setBusyImageId] = useState<SiteAppearanceImageId | null>(null);
   const [savingCropId, setSavingCropId] = useState<SiteAppearanceImageId | null>(null);
+  const [openCropId, setOpenCropId] = useState<SiteAppearanceImageId | null>(null);
   const [savingColors, setSavingColors] = useState(false);
   const [savingSiteName, setSavingSiteName] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
@@ -266,9 +272,10 @@ export function SiteAppearancePanel({
       setImages((current) => {
         const next = {
           ...current,
-          [imageId]: imageId === "homeHeroMobile"
-            ? current.homeHero
-            : DEFAULT_SITE_APPEARANCE.images[imageId],
+          [imageId]:
+            imageId === "homeHeroMobile"
+              ? current.homeHero
+              : DEFAULT_SITE_APPEARANCE.images[imageId],
         };
         if (imageId === "homeHero" && !customImageIds.has("homeHeroMobile")) {
           next.homeHeroMobile = next.homeHero;
@@ -321,72 +328,325 @@ export function SiteAppearancePanel({
     }
   }
 
-  return (
-    <section className="admin-panel site-appearance-panel" aria-labelledby="appearance-heading">
-      <header className="admin-panel-header">
-        <h2 id="appearance-heading">Site appearance</h2>
-        <span>NAME · IMAGES · COLOR PALETTE</span>
-      </header>
-      <div className="admin-panel-content">
-        {!databaseReady ? (
-          <p className="appearance-setup-note">
-            You can preview color choices here, but saving them requires{" "}
-            <code>supabase/migrations/003_site_appearance.sql</code> to be applied in Supabase.
-          </p>
-        ) : null}
-        <section className="appearance-site-name" aria-labelledby="appearance-site-name-heading">
-          <div className="appearance-subheading">
+  function renderSlotCard(slot: (typeof siteAppearanceImageSlots)[number]) {
+    const isBusy = busyImageId === slot.id;
+    const isBrandAsset = slot.group === "Branding";
+    const hasImage = Boolean(images[slot.id]);
+    const isCropOpen = openCropId === slot.id;
+    const cropChanged =
+      imageCrops[slot.id].x !== savedImageCrops[slot.id].x ||
+      imageCrops[slot.id].y !== savedImageCrops[slot.id].y;
+
+    return (
+      <article className="studio-card appearance-slot-card" key={slot.id}>
+        <div
+          className={`appearance-slot-preview${isBrandAsset ? ` is-brand-${slot.id === "siteLogo" ? "logo" : "icon"}` : ""}`}
+        >
+          {isBrandAsset && !hasImage ? (
+            <span className="appearance-brand-placeholder">{SITE_BRAND_MARK}</span>
+          ) : (
+            <Image
+              alt={`Preview of ${slot.label}`}
+              className="appearance-slot-img"
+              fill
+              sizes="(max-width: 700px) 100vw, 320px"
+              src={images[slot.id]}
+              style={{
+                objectFit: isBrandAsset ? "contain" : "cover",
+                objectPosition: isBrandAsset ? "center" : cropPositionStyle(imageCrops[slot.id]),
+              }}
+              unoptimized
+            />
+          )}
+          {isBusy ? <span className="appearance-image-loading">Optimizing &amp; saving…</span> : null}
+        </div>
+
+        <div className="appearance-slot-body">
+          <div className="appearance-slot-head">
             <div>
-              <p className="eyebrow">01 · Identity</p>
-              <h3 id="appearance-site-name-heading">Name your studio.</h3>
+              <h4>{slot.label}</h4>
+              <span className="studio-badge">
+                {customImageIds.has(slot.id)
+                  ? "Custom"
+                  : slot.id === "siteLogo"
+                    ? "Default wordmark"
+                    : slot.id === "siteIcon"
+                      ? "Default monogram"
+                      : slot.id === "homeHeroMobile"
+                        ? "Follows desktop"
+                        : "Sample"}
+              </span>
             </div>
-            <button
-              className="admin-button"
-              disabled={
-                !siteNameDatabaseReady ||
-                !siteNameChanged ||
-                savingSiteName ||
-                savingColors ||
-                imageActionBusy
-              }
-              form="site-name-form"
-              type="submit"
-            >
-              {savingSiteName ? "Saving…" : "Save name"}
-            </button>
           </div>
-          {!siteNameDatabaseReady ? (
-            <p className="appearance-setup-note">
-              Apply <code>supabase/migrations/005_site_name.sql</code> in Supabase to edit the site name.
+
+          {isBrandAsset ? (
+            <p className="appearance-slot-note">
+              {slot.id === "siteIcon"
+                ? "Square transparent PNG or WebP works best for browser tabs and bookmarks."
+                : "Transparent PNG or WebP works best. Shown in the public header, footer, and studio."}
             </p>
           ) : null}
-          <form id="site-name-form" onSubmit={saveSiteName}>
-            <label htmlFor="site-name">Site name</label>
-            <input
-              autoComplete="organization"
-              id="site-name"
-              maxLength={80}
-              minLength={2}
-              onChange={(event) => setSiteName(event.target.value)}
-              required
-              value={siteName}
-            />
-            <p>Updates the browser title and search preview. Set your logo image below.</p>
-          </form>
-        </section>
-        <p className="appearance-intro">
-          Shape the public pages with a clear identity, your own photographs, and a considered palette.
-          Uploaded images are optimized to WebP; private originals are not retained.
-        </p>
 
-        <section className="appearance-colors" aria-labelledby="appearance-colors-heading">
-          <div className="appearance-subheading">
+          <div className="appearance-slot-actions">
+            <label className="studio-btn studio-btn-secondary studio-btn-sm studio-file-btn">
+              <Upload aria-hidden="true" size={13} />
+              {customImageIds.has(slot.id) ? "Replace" : "Upload"}
+              <input
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                aria-label={`Choose a replacement for ${slot.label}`}
+                disabled={
+                  imageActionBusy ||
+                  savingColors ||
+                  (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
+                  (isBrandAsset && !brandAssetsReady)
+                }
+                id={`appearance-file-${slot.id}`}
+                onChange={(event) => void uploadImage(slot.id, event)}
+                type="file"
+              />
+            </label>
+
+            {!isBrandAsset ? (
+              <button
+                aria-expanded={isCropOpen}
+                className={`studio-btn studio-btn-sm${isCropOpen ? " studio-btn-active" : " studio-btn-ghost"}`}
+                onClick={() => setOpenCropId(isCropOpen ? null : slot.id)}
+                type="button"
+              >
+                <SlidersHorizontal aria-hidden="true" size={13} />
+                Framing
+              </button>
+            ) : null}
+
+            {customImageIds.has(slot.id) ? (
+              <button
+                className="studio-link-btn"
+                disabled={imageActionBusy || savingColors}
+                onClick={() => void restoreImage(slot.id)}
+                type="button"
+              >
+                {isBrandAsset ? "Remove" : "Reset"}
+              </button>
+            ) : null}
+          </div>
+
+          {!isBrandAsset && isCropOpen ? (
+            <div className="appearance-crop-panel">
+              <div className="studio-range-field">
+                <label>
+                  <span>Horizontal</span>
+                  <output>{imageCrops[slot.id].x}%</output>
+                </label>
+                <input
+                  aria-label={`${slot.label} horizontal crop`}
+                  max={100}
+                  min={0}
+                  onChange={(event) => updateImageCrop(slot.id, "x", Number(event.target.value))}
+                  type="range"
+                  value={imageCrops[slot.id].x}
+                />
+              </div>
+              <div className="studio-range-field">
+                <label>
+                  <span>Vertical</span>
+                  <output>{imageCrops[slot.id].y}%</output>
+                </label>
+                <input
+                  aria-label={`${slot.label} vertical crop`}
+                  max={100}
+                  min={0}
+                  onChange={(event) => updateImageCrop(slot.id, "y", Number(event.target.value))}
+                  type="range"
+                  value={imageCrops[slot.id].y}
+                />
+              </div>
+              <div className="studio-inline-actions">
+                <button
+                  className="studio-btn studio-btn-ghost studio-btn-sm"
+                  disabled={
+                    imageActionBusy ||
+                    (imageCrops[slot.id].x === 50 && imageCrops[slot.id].y === 50)
+                  }
+                  onClick={() =>
+                    setImageCrops((current) => ({
+                      ...current,
+                      [slot.id]: { x: 50, y: 50 },
+                    }))
+                  }
+                  type="button"
+                >
+                  Center
+                </button>
+                <button
+                  className="studio-btn studio-btn-primary studio-btn-sm"
+                  disabled={
+                    !imageCropSettingsReady ||
+                    (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
+                    imageActionBusy ||
+                    savingColors ||
+                    savingSiteName ||
+                    !cropChanged
+                  }
+                  onClick={() => void saveImageCrop(slot.id)}
+                  type="button"
+                >
+                  {savingCropId === slot.id ? "Saving…" : "Save framing"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </article>
+    );
+  }
+
+  const visiblePhotoGroups =
+    photoFilter === "All" ? photoGroups : photoGroups.filter((group) => group === photoFilter);
+
+  return (
+    <div className="studio-section-page">
+      <header className="studio-stage-header">
+        <div className="studio-stage-title">
+          <div className="studio-stage-eyebrow">
+            <span>Site appearance</span>
+          </div>
+          <h1>Identity, palette &amp; imagery</h1>
+          <p className="studio-subtitle">
+            Uploaded images convert to WebP automatically; private originals are not stored for site chrome.
+          </p>
+        </div>
+      </header>
+
+      {!databaseReady ? (
+        <div className="studio-alert is-warning">
+          <span>
+            You can preview colors here, but saving requires{" "}
+            <code>supabase/migrations/003_site_appearance.sql</code> in Supabase.
+          </span>
+        </div>
+      ) : null}
+
+      {message ? (
+        <div
+          className={`studio-alert${message.error ? " is-error" : " is-success"}`}
+          role={message.error ? "alert" : "status"}
+        >
+          <span>{message.text}</span>
+          <button
+            aria-label="Dismiss message"
+            className="studio-icon-btn"
+            onClick={() => setMessage(null)}
+            type="button"
+          >
+            <X aria-hidden="true" size={14} />
+          </button>
+        </div>
+      ) : null}
+
+      <div aria-label="Appearance sections" className="studio-subtabs" role="tablist">
+        <button
+          aria-selected={activeTab === "brand"}
+          className={`studio-subtab${activeTab === "brand" ? " is-active" : ""}`}
+          onClick={() => setActiveTab("brand")}
+          role="tab"
+          type="button"
+        >
+          Identity &amp; Brand
+        </button>
+        <button
+          aria-selected={activeTab === "palette"}
+          className={`studio-subtab${activeTab === "palette" ? " is-active" : ""}`}
+          onClick={() => setActiveTab("palette")}
+          role="tab"
+          type="button"
+        >
+          Color Palette
+          {colorsChanged ? <small className="is-accent">Unsaved</small> : null}
+        </button>
+        <button
+          aria-selected={activeTab === "photographs"}
+          className={`studio-subtab${activeTab === "photographs" ? " is-active" : ""}`}
+          onClick={() => setActiveTab("photographs")}
+          role="tab"
+          type="button"
+        >
+          Page Photographs
+          <small>{photoSlots.length}</small>
+        </button>
+      </div>
+
+      {activeTab === "brand" ? (
+        <div className="studio-appearance-stack">
+          <section aria-labelledby="appearance-site-name-heading" className="studio-card studio-card-padded">
+            <div className="studio-card-header">
+              <div>
+                <h2 id="appearance-site-name-heading">Studio name</h2>
+                <p>Updates browser titles, metadata, and search previews across the public site.</p>
+              </div>
+              <button
+                className="studio-btn studio-btn-primary"
+                disabled={
+                  !siteNameDatabaseReady ||
+                  !siteNameChanged ||
+                  savingSiteName ||
+                  savingColors ||
+                  imageActionBusy
+                }
+                form="site-name-form"
+                type="submit"
+              >
+                {savingSiteName ? "Saving…" : "Save name"}
+              </button>
+            </div>
+
+            {!siteNameDatabaseReady ? (
+              <p className="studio-inline-note">
+                Apply <code>supabase/migrations/005_site_name.sql</code> in Supabase to edit the site name.
+              </p>
+            ) : null}
+
+            <form className="studio-field" id="site-name-form" onSubmit={saveSiteName}>
+              <label htmlFor="site-name">Site name</label>
+              <input
+                autoComplete="organization"
+                id="site-name"
+                maxLength={80}
+                minLength={2}
+                onChange={(event) => setSiteName(event.target.value)}
+                required
+                value={siteName}
+              />
+            </form>
+          </section>
+
+          <section aria-labelledby="appearance-brand-assets-heading" className="studio-brand-section">
+            <div className="studio-section-heading">
+              <h2 id="appearance-brand-assets-heading">Logo &amp; browser icon</h2>
+              <p>Upload custom branding marks or keep the default monogram.</p>
+            </div>
+            {!brandAssetsReady && databaseReady ? (
+              <div className="studio-alert is-warning">
+                <span>
+                  Apply <code>supabase/migrations/012_brand_logo_and_icon.sql</code> to configure the site logo and icon.
+                </span>
+              </div>
+            ) : null}
+            <div className="appearance-brand-grid">
+              {brandSlots.map((slot) => renderSlotCard(slot))}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {activeTab === "palette" ? (
+        <section aria-labelledby="appearance-colors-heading" className="studio-card studio-card-padded">
+          <div className="studio-card-header">
             <div>
-              <p className="eyebrow">02 · The palette</p>
-              <h3 id="appearance-colors-heading">Color, with intention.</h3>
+              <h2 id="appearance-colors-heading">Public color palette</h2>
+              <p>Adjust canvas, surface, text, and accent tones with live contrast preview.</p>
             </div>
             <button
-              className="admin-button"
+              className="studio-btn studio-btn-primary"
               disabled={!databaseReady || !colorsChanged || savingColors || imageActionBusy}
               onClick={() => void saveColors()}
               type="button"
@@ -394,257 +654,108 @@ export function SiteAppearancePanel({
               {savingColors ? "Saving…" : "Save & apply"}
             </button>
           </div>
-          <div className="appearance-color-grid">
-            {colorFields.map(({ id, label }) => (
-              <div className="appearance-color" key={id}>
-                <label htmlFor={`appearance-color-${id}`}>{label}</label>
-                <span className="appearance-color-control">
+
+          <div className="appearance-palette-layout">
+            <div className="appearance-swatch-list">
+              {colorFields.map(({ id, label, hint }) => (
+                <div className="appearance-swatch-row" key={id}>
                   <input
                     aria-label={`Choose ${label.toLowerCase()} color`}
                     className="appearance-color-input"
+                    disabled={savingColors || imageActionBusy}
                     id={`appearance-color-${id}`}
                     onChange={(event) =>
                       setColors((current) => ({ ...current, [id]: event.target.value }))
                     }
-                    disabled={savingColors || imageActionBusy}
                     type="color"
                     value={colors[id]}
                   />
+                  <label htmlFor={`appearance-color-${id}`}>
+                    <strong>{label}</strong>
+                    <span>{hint}</span>
+                  </label>
                   <code>{colors[id].toUpperCase()}</code>
+                </div>
+              ))}
+            </div>
+
+            <div
+              aria-label="Live preview of the selected site colors"
+              className="appearance-live-preview"
+              style={previewStyle}
+            >
+              <div className="appearance-preview-bar">
+                <span>
+                  {images.siteLogo ? (
+                    <SiteBrandImage className="appearance-preview-logo" src={images.siteLogo} />
+                  ) : (
+                    SITE_BRAND_MARK
+                  )}
                 </span>
+                <small>STUDIO · PHOTOGRAPHY</small>
+                <span className="appearance-preview-links">PORTFOLIO · ABOUT · CONTACT</span>
               </div>
-            ))}
-          </div>
-          <div
-            aria-label="Live preview of the selected site colors"
-            className="appearance-live-preview"
-            style={previewStyle}
-          >
-            <div className="appearance-preview-bar">
-              <span>
-                {images.siteLogo
-                  ? <SiteBrandImage className="appearance-preview-logo" src={images.siteLogo} />
-                  : SITE_BRAND_MARK}
-              </span>
-              <small>STUDIO · PHOTOGRAPHY</small>
-              <span className="appearance-preview-links">PORTFOLIO&nbsp;&nbsp; ABOUT&nbsp;&nbsp; CONTACT</span>
+              <div className="appearance-preview-copy">
+                <p>PALETTE PREVIEW</p>
+                <h4>
+                  Stories, held
+                  <br />
+                  <em>in good light.</em>
+                </h4>
+                <span>A considered palette for the public site.</span>
+                <button type="button">Begin your story ↗</button>
+              </div>
+              <div className="appearance-preview-surface">Section surface</div>
             </div>
-            <div className="appearance-preview-copy">
-              <p>PALETTE PREVIEW</p>
-              <h4>Stories, held<br /><em>in good light.</em></h4>
-              <span>A considered palette for the public site.</span>
-              <button type="button">Begin your story ↗</button>
-            </div>
-            <div className="appearance-preview-surface">Section surface</div>
           </div>
         </section>
+      ) : null}
 
-        <section className="appearance-images" aria-labelledby="appearance-images-heading">
-          <div className="appearance-subheading">
+      {activeTab === "photographs" ? (
+        <section aria-labelledby="appearance-images-heading" className="studio-appearance-stack">
+          <div className="appearance-photos-bar">
             <div>
-              <p className="eyebrow">03 · The photographs</p>
-              <h3 id="appearance-images-heading">A picture in every place.</h3>
+              <h2 id="appearance-images-heading">Page photographs</h2>
+              <p>JPEG, PNG, WebP, or AVIF up to 100 MB. Framing adjusts focal position non-destructively.</p>
             </div>
-            <span>JPEG · PNG · WEBP · AVIF · 100 MB MAX</span>
+            <div className="studio-segmented" role="tablist" aria-label="Filter photographs by page">
+              {["All", ...photoGroups].map((group) => (
+                <button
+                  aria-selected={photoFilter === group}
+                  key={group}
+                  onClick={() => setPhotoFilter(group)}
+                  role="tab"
+                  type="button"
+                >
+                  {group}
+                </button>
+              ))}
+            </div>
           </div>
+
           {!imageCropSettingsReady ? (
-            <p className="appearance-crop-migration-note">
-              Apply supabase/migrations/008_image_crop_positions.sql to save crop framing.
-            </p>
+            <div className="studio-alert is-warning">
+              <span>Apply <code>supabase/migrations/008_image_crop_positions.sql</code> to save crop framing.</span>
+            </div>
           ) : null}
           {!mobileHeroImageReady && databaseReady ? (
-            <p className="appearance-setup-note">
-              Apply <code>supabase/migrations/011_mobile_hero_image.sql</code> to set a separate mobile homepage image.
-            </p>
+            <div className="studio-alert is-warning">
+              <span>Apply <code>supabase/migrations/011_mobile_hero_image.sql</code> to set a separate mobile homepage image.</span>
+            </div>
           ) : null}
-          {!brandAssetsReady && databaseReady ? (
-            <p className="appearance-setup-note">
-              Apply <code>supabase/migrations/012_brand_logo_and_icon.sql</code> to configure the site logo and icon.
-            </p>
-          ) : null}
-          {Array.from(new Set(editableAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
-            <div className="appearance-image-group" key={group}>
-              <p className="eyebrow">{group}</p>
-              <div className="appearance-image-grid">
-                {editableAppearanceImageSlots
+
+          {visiblePhotoGroups.map((group) => (
+            <div className="appearance-photo-group" key={group}>
+              <h3 className="appearance-group-title">{group}</h3>
+              <div className="appearance-photo-grid">
+                {photoSlots
                   .filter((slot) => slot.group === group)
-                  .map((slot) => {
-                    const isBusy = busyImageId === slot.id;
-                    const isJournalSlot = slot.group === "Journal";
-                    const isBrandAsset = slot.group === "Branding";
-                    const hasImage = Boolean(images[slot.id]);
-                    return (
-                      <article
-                        className={`appearance-image-card${isJournalSlot ? " is-natural" : ""}`}
-                        key={slot.id}
-                      >
-                        <div
-                          className={`appearance-image-preview${isBrandAsset ? ` is-brand-${slot.id === "siteLogo" ? "logo" : "icon"}` : ""}`}
-                          style={
-                            isJournalSlot && journalImageRatios[slot.id]
-                              ? { aspectRatio: journalImageRatios[slot.id] }
-                              : undefined
-                          }
-                        >
-                          {isBrandAsset && !hasImage ? (
-                            <span className="appearance-brand-placeholder">{SITE_BRAND_MARK}</span>
-                          ) : (
-                            <Image
-                              alt={`Preview of ${slot.label}`}
-                              className="appearance-preview-image"
-                              fill
-                              onLoad={(event) => {
-                                if (!isJournalSlot) return;
-                                const { naturalWidth, naturalHeight } = event.currentTarget;
-                                if (naturalHeight > 0) {
-                                  setJournalImageRatios((current) => ({
-                                    ...current,
-                                    [slot.id]: naturalWidth / naturalHeight,
-                                  }));
-                                }
-                              }}
-                              sizes="(max-width: 700px) 100vw, 260px"
-                              src={images[slot.id]}
-                              style={{
-                                objectFit: isJournalSlot || isBrandAsset ? "contain" : "cover",
-                                objectPosition: isJournalSlot ? "center" : cropPositionStyle(imageCrops[slot.id]),
-                              }}
-                              unoptimized
-                            />
-                          )}
-                          {isBusy ? <span className="appearance-image-loading">Saving image…</span> : null}
-                        </div>
-                        <div className="appearance-image-info">
-                          <h4>{slot.label}</h4>
-                          <span>
-                            {customImageIds.has(slot.id)
-                              ? "CUSTOM IMAGE"
-                              : slot.id === "siteLogo"
-                                ? "SVM WORDMARK"
-                                : slot.id === "siteIcon"
-                                  ? "SVM ICON"
-                              : slot.id === "homeHeroMobile"
-                                ? "FOLLOWS DESKTOP"
-                                : "SAMPLE IMAGE"}
-                          </span>
-                          <div className="appearance-image-actions">
-                            <input
-                              accept="image/jpeg,image/png,image/webp,image/avif"
-                              aria-label={`Choose a replacement for ${slot.label}`}
-                              className="appearance-file-input"
-                              disabled={
-                                imageActionBusy ||
-                                savingColors ||
-                                (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
-                                (isBrandAsset && !brandAssetsReady)
-                              }
-                              id={`appearance-file-${slot.id}`}
-                              onChange={(event) => void uploadImage(slot.id, event)}
-                              type="file"
-                            />
-                            {customImageIds.has(slot.id) ? (
-                              <button
-                                className="text-button"
-                                disabled={imageActionBusy || savingColors}
-                                onClick={() => void restoreImage(slot.id)}
-                                type="button"
-                              >
-                                {isBrandAsset ? "Remove image" : "Restore sample"}
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        {isJournalSlot ? (
-                          <p className="appearance-natural-image-note">
-                            Full photo · original proportions
-                          </p>
-                        ) : isBrandAsset ? (
-                          <p className="appearance-natural-image-note">
-                            {slot.id === "siteIcon"
-                              ? "A square transparent PNG or WebP works best for browser tabs and bookmarks."
-                              : "A transparent PNG or WebP works best. This logo appears across the site and studio."}
-                          </p>
-                        ) : (
-                          <details className="appearance-crop-editor">
-                            <summary>Adjust crop</summary>
-                            <div className="appearance-crop-controls">
-                              <label>
-                                Horizontal <output>{imageCrops[slot.id].x}%</output>
-                                <input
-                                  aria-label={`${slot.label} horizontal crop`}
-                                  max={100}
-                                  min={0}
-                                  onChange={(event) =>
-                                    updateImageCrop(slot.id, "x", Number(event.target.value))
-                                  }
-                                  type="range"
-                                  value={imageCrops[slot.id].x}
-                                />
-                              </label>
-                              <label>
-                                Vertical <output>{imageCrops[slot.id].y}%</output>
-                                <input
-                                  aria-label={`${slot.label} vertical crop`}
-                                  max={100}
-                                  min={0}
-                                  onChange={(event) =>
-                                    updateImageCrop(slot.id, "y", Number(event.target.value))
-                                  }
-                                  type="range"
-                                  value={imageCrops[slot.id].y}
-                                />
-                              </label>
-                              <button
-                                className="text-button"
-                                disabled={
-                                  imageActionBusy ||
-                                  (imageCrops[slot.id].x === 50 && imageCrops[slot.id].y === 50)
-                                }
-                                onClick={() =>
-                                  setImageCrops((current) => ({
-                                    ...current,
-                                    [slot.id]: { x: 50, y: 50 },
-                                  }))
-                                }
-                                type="button"
-                              >
-                                Center crop
-                              </button>
-                              <button
-                                className="text-button"
-                                disabled={
-                                  !imageCropSettingsReady ||
-                                  (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
-                                  imageActionBusy ||
-                                  savingColors ||
-                                  savingSiteName ||
-                                  (imageCrops[slot.id].x === savedImageCrops[slot.id].x &&
-                                    imageCrops[slot.id].y === savedImageCrops[slot.id].y)
-                                }
-                                onClick={() => void saveImageCrop(slot.id)}
-                                type="button"
-                              >
-                                {savingCropId === slot.id ? "Saving…" : "Save framing"}
-                              </button>
-                            </div>
-                          </details>
-                        )}
-                      </article>
-                    );
-                  })}
+                  .map((slot) => renderSlotCard(slot))}
               </div>
             </div>
           ))}
         </section>
-        {message ? (
-          <p
-            className={`admin-message${message.error ? " is-error" : ""}`}
-            role={message.error ? "alert" : "status"}
-          >
-            {message.text}
-          </p>
-        ) : null}
-      </div>
-    </section>
+      ) : null}
+    </div>
   );
 }
