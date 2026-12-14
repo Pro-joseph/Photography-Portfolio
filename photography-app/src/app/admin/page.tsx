@@ -61,6 +61,7 @@ export default async function AdminPage() {
         initialSiteName={appearanceState.siteName}
         initialGalleries={galleries}
         imageCropSettingsReady={appearanceState.imageCropSettingsReady}
+        mobileHeroImageReady={appearanceState.mobileHeroImageReady}
         siteNameDatabaseReady={appearanceState.siteNameDatabaseReady}
         initialContent={contentState.content}
         initialImageUrls={storyImageUrls}

@@ -5393,11 +5393,16 @@ body:has(.home-page) {
   background: #171714;
 }
 
-.home-hero-image {
+.home-hero-picture {
+  position: absolute;
   z-index: -2;
+  inset: 0;
+}
+
+.home-hero-image {
   filter: saturate(0.72) brightness(0.76);
   object-fit: cover;
-  object-position: center 52%;
+  object-position: var(--home-hero-desktop-position, center 52%);
   animation: image-settle 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -5677,7 +5682,7 @@ body:has(.home-page) {
   }
 
   .home-hero-image {
-    object-position: 58% center;
+    object-position: var(--home-hero-mobile-position, 58% center);
   }
 
   .home-hero-shade {

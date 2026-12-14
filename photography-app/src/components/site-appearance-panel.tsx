@@ -25,6 +25,7 @@ type Props = {
   databaseReady: boolean;
   siteNameDatabaseReady: boolean;
   imageCropSettingsReady: boolean;
+  mobileHeroImageReady: boolean;
 };
 
 type ApiResult = {
@@ -60,6 +61,7 @@ export function SiteAppearancePanel({
   databaseReady,
   siteNameDatabaseReady,
   imageCropSettingsReady,
+  mobileHeroImageReady,
 }: Props) {
   const router = useRouter();
   const [siteName, setSiteName] = useState(initialSiteName);
@@ -137,6 +139,13 @@ export function SiteAppearancePanel({
       });
       return;
     }
+    if (imageId === "homeHeroMobile" && !mobileHeroImageReady) {
+      setMessage({
+        error: true,
+        text: "Apply supabase/migrations/011_mobile_hero_image.sql before saving the mobile homepage image.",
+      });
+      return;
+    }
 
     if (file.size === 0 || file.size > MAX_SITE_IMAGE_BYTES) {
       setMessage({
@@ -167,7 +176,13 @@ export function SiteAppearancePanel({
       if (!response.ok || !imageUrl) {
         throw new Error(result.error ?? "Could not upload this site image.");
       }
-      setImages((current) => ({ ...current, [imageId]: imageUrl }));
+      setImages((current) => ({
+        ...current,
+        [imageId]: imageUrl,
+        ...(imageId === "homeHero" && !customImageIds.has("homeHeroMobile")
+          ? { homeHeroMobile: imageUrl }
+          : {}),
+      }));
       setCustomImageIds((current) => new Set(current).add(imageId));
       setMessage({
         error: Boolean(result.warning),
@@ -237,7 +252,18 @@ export function SiteAppearancePanel({
       if (!response.ok) {
         throw new Error(result.error ?? "Could not restore the default image.");
       }
-      setImages((current) => ({ ...current, [imageId]: DEFAULT_SITE_APPEARANCE.images[imageId] }));
+      setImages((current) => {
+        const next = {
+          ...current,
+          [imageId]: imageId === "homeHeroMobile"
+            ? current.homeHero
+            : DEFAULT_SITE_APPEARANCE.images[imageId],
+        };
+        if (imageId === "homeHero" && !customImageIds.has("homeHeroMobile")) {
+          next.homeHeroMobile = next.homeHero;
+        }
+        return next;
+      });
       setCustomImageIds((current) => {
         const next = new Set(current);
         next.delete(imageId);
@@ -411,6 +437,11 @@ export function SiteAppearancePanel({
               Apply supabase/migrations/008_image_crop_positions.sql to save crop framing.
             </p>
           ) : null}
+          {!mobileHeroImageReady && databaseReady ? (
+            <p className="appearance-setup-note">
+              Apply <code>supabase/migrations/011_mobile_hero_image.sql</code> to set a separate mobile homepage image.
+            </p>
+          ) : null}
           {Array.from(new Set(editableAppearanceImageSlots.map((slot) => slot.group))).map((group) => (
             <div className="appearance-image-group" key={group}>
               <p className="eyebrow">{group}</p>
@@ -459,13 +490,23 @@ export function SiteAppearancePanel({
                         </div>
                         <div className="appearance-image-info">
                           <h4>{slot.label}</h4>
-                          <span>{customImageIds.has(slot.id) ? "CUSTOM IMAGE" : "SAMPLE IMAGE"}</span>
+                          <span>
+                            {customImageIds.has(slot.id)
+                              ? "CUSTOM IMAGE"
+                              : slot.id === "homeHeroMobile"
+                                ? "FOLLOWS DESKTOP"
+                                : "SAMPLE IMAGE"}
+                          </span>
                           <div className="appearance-image-actions">
                             <input
                               accept="image/jpeg,image/png,image/webp,image/avif"
                               aria-label={`Choose a replacement for ${slot.label}`}
                               className="appearance-file-input"
-                              disabled={imageActionBusy || savingColors}
+                              disabled={
+                                imageActionBusy ||
+                                savingColors ||
+                                (slot.id === "homeHeroMobile" && !mobileHeroImageReady)
+                              }
                               id={`appearance-file-${slot.id}`}
                               onChange={(event) => void uploadImage(slot.id, event)}
                               type="file"
@@ -536,6 +577,7 @@ export function SiteAppearancePanel({
                                 className="text-button"
                                 disabled={
                                   !imageCropSettingsReady ||
+                                  (slot.id === "homeHeroMobile" && !mobileHeroImageReady) ||
                                   imageActionBusy ||
                                   savingColors ||
                                   savingSiteName ||

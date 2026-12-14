@@ -66,13 +66,21 @@ export const getSiteAppearanceState = cache(async () => {
       customImageIds: [],
       databaseReady: false,
       imageCropSettingsReady: false,
+      mobileHeroImageReady: false,
       siteName: site.name,
       siteNameDatabaseReady: false,
     };
   }
 
   const supabase = createClient();
-  const appearanceColumns = "hero_image_path, home_services_image_path, about_portrait_path, services_portrait_path, services_weddings_path, services_brands_path, services_gatherings_path, services_objects_path, services_travel_path, journal_summer_path, journal_unexpected_path, journal_own_path, page_color, surface_color, text_color, accent_color";
+  const appearanceImageColumns = siteAppearanceImageSlots.map((slot) => slot.column).join(", ");
+  const legacyAppearanceImageColumns = siteAppearanceImageSlots
+    .filter((slot) => slot.id !== "homeHeroMobile")
+    .map((slot) => slot.column)
+    .join(", ");
+  const colorColumns = "page_color, surface_color, text_color, accent_color";
+  const appearanceColumns = `${appearanceImageColumns}, ${colorColumns}`;
+  const legacyAppearanceColumns = `${legacyAppearanceImageColumns}, ${colorColumns}`;
   const initialQuery = await supabase
     .from("site_appearance")
     .select(`${appearanceColumns}, image_crops`)
@@ -81,16 +89,29 @@ export const getSiteAppearanceState = cache(async () => {
   let data: SiteAppearanceRow | null = initialQuery.data as unknown as SiteAppearanceRow | null;
   let error = initialQuery.error;
   let imageCropSettingsReady = true;
+  let mobileHeroImageReady = true;
   if (error && (error.code === "42703" || error.code === "PGRST204")) {
-    console.warn("Image crop settings are unavailable; apply migration 008_image_crop_positions.sql.");
-    const fallbackQuery = await supabase
+    const fallbackWithCrops = await supabase
       .from("site_appearance")
-      .select(appearanceColumns)
+      .select(`${legacyAppearanceColumns}, image_crops`)
       .eq("id", true)
       .maybeSingle();
-    data = fallbackQuery.data as unknown as SiteAppearanceRow | null;
-    error = fallbackQuery.error;
-    imageCropSettingsReady = false;
+    data = fallbackWithCrops.data as unknown as SiteAppearanceRow | null;
+    error = fallbackWithCrops.error;
+    mobileHeroImageReady = false;
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      console.warn("Image crop settings are unavailable; apply migration 008_image_crop_positions.sql.");
+      const fallbackWithoutCrops = await supabase
+        .from("site_appearance")
+        .select(legacyAppearanceColumns)
+        .eq("id", true)
+        .maybeSingle();
+      data = fallbackWithoutCrops.data as unknown as SiteAppearanceRow | null;
+      error = fallbackWithoutCrops.error;
+      imageCropSettingsReady = false;
+    } else if (!error) {
+      console.warn("Mobile homepage hero images are unavailable; apply migration 011_mobile_hero_image.sql.");
+    }
   }
 
   if (error) {
@@ -101,6 +122,7 @@ export const getSiteAppearanceState = cache(async () => {
         customImageIds: [],
         databaseReady: false,
         imageCropSettingsReady: false,
+        mobileHeroImageReady: false,
         siteName: site.name,
         siteNameDatabaseReady: false,
       };
@@ -141,6 +163,9 @@ export const getSiteAppearanceState = cache(async () => {
       images[slot.id] = signedUrl;
     }
   }
+  if (!row.hero_mobile_image_path) {
+    images.homeHeroMobile = images.homeHero;
+  }
 
   const siteNameState = await loadSiteName(supabase);
   return {
@@ -159,6 +184,7 @@ export const getSiteAppearanceState = cache(async () => {
       .map((slot) => slot.id),
     databaseReady: true,
     imageCropSettingsReady,
+    mobileHeroImageReady,
     ...siteNameState,
   };
 });

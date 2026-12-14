@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
+import type { CSSProperties } from "react";
 import { ProjectCard } from "@/components/project-card";
 import { SectionTitle } from "@/components/section-title";
 import { SiteLink } from "@/components/site-link";
@@ -33,15 +34,21 @@ export default async function HomePage() {
     <main className="home-page" id="main-content">
       {content.visibility.sections.home.hero ? (
       <section className="home-hero" aria-labelledby="home-title">
-        <Image
-          alt={copy.hero.imageAlt}
-          className="home-hero-image"
-          fill
-          priority
-          sizes="100vw"
-          src={appearance.images.homeHero}
-          style={{ objectPosition: cropPositionStyle(appearance.imageCrops.homeHero) }}
-        />
+        <picture className="home-hero-picture">
+          <source media="(max-width: 700px)" srcSet={appearance.images.homeHeroMobile} />
+          <Image
+            alt={copy.hero.imageAlt}
+            className="home-hero-image"
+            fill
+            priority
+            sizes="100vw"
+            src={appearance.images.homeHero}
+            style={{
+              "--home-hero-desktop-position": cropPositionStyle(appearance.imageCrops.homeHero),
+              "--home-hero-mobile-position": cropPositionStyle(appearance.imageCrops.homeHeroMobile),
+            } as CSSProperties}
+          />
+        </picture>
         <div className="home-hero-shade" aria-hidden="true" />
         <div className="home-hero-copy">
           <p className="eyebrow"><span className="status-dot" /> {content.identity.descriptor}</p>
